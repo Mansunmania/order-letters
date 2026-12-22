@@ -1,0 +1,1666 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Ordena la Palabra - Juego de Aula</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Fuente Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&display=swap" rel="stylesheet" />
+
+  <style>
+    /* Configuración base y optimización para pizarra digital / táctil */
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background: linear-gradient(135deg, #0f172a 0%, #1e293b 50%, #0f172a 100%);
+      color: #f8fafc;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* Fichas de letras grandes y nítidas para proyector */
+    .letter-tile {
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+      width: clamp(3.75rem, 8.5vw, 6.25rem);
+      height: clamp(4.5rem, 10vw, 7.25rem);
+      font-size: clamp(2rem, 5vw, 3.75rem);
+      line-height: 1;
+      transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1),
+                  background-color 0.2s ease,
+                  border-color 0.2s ease,
+                  color 0.2s ease,
+                  box-shadow 0.2s ease;
+      cursor: pointer;
+    }
+
+    .letter-tile:active {
+      cursor: grabbing;
+    }
+
+    /* Estado 1: Sin colocar -> BLANCO */
+    .tile-neutral {
+      background-color: #ffffff;
+      color: #0f172a;
+      border-bottom: 6px solid #cbd5e1;
+      box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.35), 0 4px 6px -2px rgba(0, 0, 0, 0.2);
+    }
+    .tile-neutral:hover {
+      transform: translateY(-3px) scale(1.03);
+      border-bottom-color: #94a3b8;
+    }
+
+    /* Estado 2: Bien colocada -> VERDE */
+    .tile-correct {
+      background-color: #16a34a;
+      color: #ffffff;
+      border-bottom: 6px solid #15803d;
+      box-shadow: 0 10px 25px -5px rgba(22, 163, 74, 0.45);
+      cursor: default;
+    }
+
+    /* Estado 3: Errónea -> ROJO */
+    .tile-wrong {
+      background-color: #dc2626;
+      color: #ffffff;
+      border-bottom: 6px solid #991b1b;
+      box-shadow: 0 10px 25px -5px rgba(220, 38, 38, 0.5);
+      animation: shake 0.35s cubic-bezier(.36,.07,.19,.97) both;
+    }
+
+    /* Estado mientras se arrastra */
+    .tile-dragging {
+      opacity: 0.92;
+      transform: scale(1.12) rotate(2deg) !important;
+      z-index: 50;
+      box-shadow: 0 25px 35px -5px rgba(0, 0, 0, 0.55);
+      pointer-events: none;
+    }
+
+    .tile-drop-target {
+      outline: 4px dashed #38bdf8;
+      outline-offset: 4px;
+      transform: scale(1.06);
+    }
+
+    /* Animaciones */
+    @keyframes shake {
+      10%, 90% { transform: translate3d(-3px, 0, 0); }
+      20%, 80% { transform: translate3d(5px, 0, 0); }
+      30%, 50%, 70% { transform: translate3d(-7px, 0, 0); }
+      40%, 60% { transform: translate3d(7px, 0, 0); }
+    }
+
+    @keyframes floatUp {
+      0% { opacity: 0; transform: translate(-50%, 10px) scale(0.8); }
+      20% { opacity: 1; transform: translate(-50%, -10px) scale(1.15); }
+      100% { opacity: 0; transform: translate(-50%, -55px) scale(1); }
+    }
+
+    .float-bonus {
+      animation: floatUp 0.95s ease-out forwards;
+      pointer-events: none;
+    }
+
+    @keyframes popIn {
+      0% { transform: scale(0.85); opacity: 0; }
+      70% { transform: scale(1.04); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    .pop-in {
+      animation: popIn 0.32s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* Botones táctiles 3D */
+    .btn-3d {
+      transition: transform 0.1s ease, filter 0.15s ease;
+    }
+    .btn-3d:active {
+      transform: translateY(2px);
+    }
+
+    /* Scrollbar discreto para modales */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #1e293b;
+      border-radius: 8px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #475569;
+      border-radius: 8px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #64748b;
+    }
+  </style>
+</head>
+<body class="flex flex-col min-h-screen">
+
+  <!-- Barra superior de navegación y estado -->
+  <header class="w-full bg-slate-900/90 backdrop-blur-md border-b border-slate-700/80 px-4 py-3 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+      <!-- Marca -->
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-400 to-teal-600 flex items-center justify-center shadow-lg text-slate-950 font-black text-xl">
+          A
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-white leading-tight">
+            Ordena la Palabra
+          </h1>
+          <div id="driveStatus" class="text-[11px] sm:text-xs font-medium text-amber-300 flex items-center gap-1.5">
+            <span id="driveDot" class="inline-block w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+            <span id="driveText">Iniciando...</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Controles rápidos -->
+      <div class="flex items-center flex-wrap gap-2">
+        <button id="btnSound" title="Activar/Silenciar sonido" class="btn-3d px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-sm font-semibold flex items-center gap-1.5">
+          <span id="soundIcon">🔊</span>
+          <span class="hidden sm:inline" id="soundLabel">Sonido</span>
+        </button>
+
+        <button id="btnOpenEditor" class="btn-3d px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 border-b-2 border-indigo-800 text-white text-sm font-bold flex items-center gap-1.5 shadow">
+          <span>📝</span>
+          <span>Editor de listas</span>
+        </button>
+
+        <button id="btnOpenSettings" class="btn-3d px-3.5 py-2 rounded-xl bg-slate-700 hover:bg-slate-600 border-b-2 border-slate-900 text-white text-sm font-bold flex items-center gap-1.5 shadow">
+          <span>⚙️</span>
+          <span class="hidden sm:inline">Ajustes / Drive</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Contenido principal -->
+  <main class="flex-1 w-full max-w-7xl mx-auto px-4 py-5 flex flex-col gap-5">
+
+    <!-- Panel de filtros y temporizador (Inicio / Selección) -->
+    <section id="setupPanel" class="bg-slate-800/80 border border-slate-700 rounded-2xl p-4 sm:p-5 shadow-xl">
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-3.5 items-end">
+        <!-- Materia -->
+        <div>
+          <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1.5">Materia</label>
+          <select id="filterMateria" class="w-full bg-slate-900 border border-slate-600 rounded-xl px-3 py-2.5 text-sm sm:text-base font-semibold text-white focus:outline-none focus:ring-2 focus:ring-emerald-400"></select>
+        </div>
+
+        <!-- Curso -->
+        <div>
+          <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1.5">Curso</label>
+          <select id="filterCurso" class="w-full bg-slate-900 border border-slate-600 rounded-xl px-3 py-2.5 text-sm sm:text-base font-semibold text-white focus:outline-none focus:ring-2 focus:ring-emerald-400"></select>
+        </div>
+
+        <!-- Tema -->
+        <div>
+          <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1.5">Tema</label>
+          <select id="filterTema" class="w-full bg-slate-900 border border-slate-600 rounded-xl px-3 py-2.5 text-sm sm:text-base font-semibold text-white focus:outline-none focus:ring-2 focus:ring-emerald-400"></select>
+        </div>
+
+        <!-- Temporizador manual -->
+        <div>
+          <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1.5">
+            Tiempo por palabra (seg)
+          </label>
+          <div class="flex items-center gap-2">
+            <button type="button" id="btnTimeMinus" class="px-3 py-2.5 rounded-xl bg-slate-700 hover:bg-slate-600 font-black text-lg leading-none">-</button>
+            <input id="inputTimeSeconds" type="number" min="10" max="600" step="5" value="40"
+              class="w-full text-center bg-slate-900 border border-slate-600 rounded-xl px-2 py-2.5 text-base font-extrabold text-emerald-300 focus:outline-none focus:ring-2 focus:ring-emerald-400" />
+            <button type="button" id="btnTimePlus" class="px-3 py-2.5 rounded-xl bg-slate-700 hover:bg-slate-600 font-black text-lg leading-none">+</button>
+          </div>
+        </div>
+
+        <!-- Botón Comenzar -->
+        <div class="flex items-end">
+          <button id="btnStartGame" class="btn-3d w-full px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 border-b-4 border-emerald-700 text-slate-950 font-black text-base shadow-lg">
+            ▶ Comenzar
+          </button>
+        </div>
+      </div>
+
+      <!-- Resumen del grupo seleccionado -->
+      <div class="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm text-slate-300 border-t border-slate-700/70 pt-3">
+        <div id="groupInfoText">Cargando grupos de palabras...</div>
+        <div class="text-emerald-300 font-semibold">
+          Tiempo para cada palabra · Cada letra bien colocada suma <span class="underline decoration-emerald-400">+1%</span> del tiempo original
+        </div>
+      </div>
+    </section>
+
+    <!-- Área de Juego Activo -->
+    <section id="gameArea" class="hidden flex-1 flex flex-col gap-5">
+      <!-- Barra superior de progreso, tiempo y puntuación -->
+      <div class="bg-slate-800/90 border border-slate-700 rounded-2xl p-4 shadow-xl relative overflow-visible">
+        <div class="flex flex-wrap items-center justify-between gap-4 mb-3">
+          <!-- Progreso de palabras -->
+          <div class="flex items-center gap-3">
+            <div class="bg-slate-900/90 border border-slate-700 rounded-xl px-4 py-2 text-center">
+              <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Palabra</div>
+              <div id="progressText" class="text-xl sm:text-2xl font-black text-white">1 / 10</div>
+            </div>
+            <div class="bg-slate-900/90 border border-slate-700 rounded-xl px-4 py-2 text-center">
+              <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Aciertos</div>
+              <div id="scoreText" class="text-xl sm:text-2xl font-black text-emerald-400">0</div>
+            </div>
+          </div>
+
+          <!-- Temporizador numérico grande -->
+          <div class="relative flex items-center gap-3 bg-slate-900/90 border border-slate-700 rounded-2xl px-5 py-2">
+            <span class="text-2xl">⏱️</span>
+            <div id="timerDisplay" class="text-3xl sm:text-4xl font-black tabular-nums text-emerald-300">60.0s</div>
+            <!-- Contenedor para animación flotante +1% -->
+            <div id="bonusContainer" class="absolute left-1/2 -top-2 w-24 h-0 pointer-events-none"></div>
+          </div>
+
+          <!-- Etiqueta del grupo actual -->
+          <div class="hidden lg:flex flex-col items-end">
+            <span id="currentGroupBadge" class="text-xs font-bold uppercase tracking-wider px-3 py-1 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-400/30">
+              English · 5º · Topic
+            </span>
+            <span id="hintLabel" class="text-xs text-slate-400 mt-1">Toca la siguiente letra o arrastra</span>
+          </div>
+        </div>
+
+        <!-- Barra de progreso visual del tiempo -->
+        <div class="w-full h-4 bg-slate-900 rounded-full overflow-hidden border border-slate-700">
+          <div id="timerBar" class="h-full bg-gradient-to-r from-emerald-400 to-teal-400 transition-all duration-100 ease-linear" style="width: 100%;"></div>
+        </div>
+      </div>
+
+      <!-- Tablero principal de letras -->
+      <div class="flex-1 bg-slate-800/70 border border-slate-700 rounded-3xl p-5 sm:p-8 flex flex-col items-center justify-between shadow-2xl min-h-[280px] sm:min-h-[340px]">
+        <!-- Texto explicativo / definición e imagen opcional (siempre arriba) -->
+        <div class="w-full flex justify-center shrink-0">
+          <div id="clueCard" class="hidden w-full max-w-2xl bg-slate-900/80 border border-slate-600/80 rounded-2xl px-4 py-3 flex flex-col sm:flex-row items-center justify-center gap-4 shadow-lg">
+            <img id="clueImage" src="" alt="Imagen de pista" title="Haz clic para ampliar" class="hidden w-auto h-auto max-h-[10vh] max-w-[120px] sm:max-w-[140px] object-contain rounded-xl border border-slate-600 shadow-md shrink-0 cursor-zoom-in hover:scale-105 transition-transform" onerror="this.classList.add('hidden')" />
+            <div id="clueText" class="text-center sm:text-left text-amber-200 font-bold text-base sm:text-xl leading-snug"></div>
+          </div>
+        </div>
+
+        <!-- Bloque central: mensaje de estado + letras centradas -->
+        <div class="flex-1 w-full flex flex-col items-center justify-center py-4">
+          <!-- Indicador de siguiente posición -->
+          <div id="statusMessage" class="mb-5 text-center text-sm sm:text-lg font-bold text-slate-300 min-h-[28px]">
+            Ordena las letras arrastrándolas o tocando la siguiente letra correcta
+          </div>
+
+          <!-- Contenedor de fichas grandes -->
+          <div id="tilesContainer" class="w-full flex flex-wrap items-center justify-center gap-x-8 gap-y-4 sm:gap-x-12 sm:gap-y-5 md:gap-x-16 py-2">
+            <!-- Fichas generadas por JS -->
+          </div>
+        </div>
+
+        <!-- Leyenda de colores -->
+        <div class="mt-4 flex flex-wrap items-center justify-center gap-4 text-xs sm:text-sm font-semibold text-slate-300 shrink-0">
+            <span class="w-4 h-4 rounded bg-emerald-600 inline-block"></span>
+            <span>Bien colocada (+1% tiempo)</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="w-4 h-4 rounded bg-red-600 inline-block"></span>
+            <span>Errónea</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Botones de acción de partida -->
+      <div class="flex flex-wrap items-center justify-center gap-3 sm:gap-4">
+        <button id="btnSkip" class="btn-3d px-5 py-3 rounded-2xl bg-slate-700 hover:bg-slate-600 border-b-4 border-slate-900 text-white font-extrabold text-sm sm:text-base shadow-lg flex items-center gap-2">
+          <span>⏭️</span>
+          <span>Saltar</span>
+        </button>
+
+        <button id="btnNextWord" class="hidden btn-3d px-7 py-3 rounded-2xl bg-emerald-500 hover:bg-emerald-400 border-b-4 border-emerald-700 text-slate-950 font-black text-base sm:text-lg shadow-lg flex items-center gap-2 animate-bounce">
+          <span>Siguiente palabra</span>
+          <span>➡</span>
+        </button>
+
+        <button id="btnQuitGame" class="btn-3d px-5 py-3 rounded-2xl bg-rose-900/70 hover:bg-rose-800 border-b-4 border-rose-950 text-rose-100 font-bold text-sm sm:text-base shadow-lg">
+          Salir
+        </button>
+      </div>
+    </section>
+
+    <!-- Pantalla de resumen final -->
+    <section id="summaryArea" class="hidden bg-slate-800/90 border border-slate-700 rounded-3xl p-8 sm:p-12 text-center shadow-2xl pop-in">
+      <div class="text-6xl mb-4" id="summaryEmoji">🏆</div>
+      <h2 id="summaryTitle" class="text-3xl sm:text-4xl font-black text-white mb-2">¡Partida terminada!</h2>
+      <p id="summarySubtitle" class="text-slate-300 text-base sm:text-lg mb-8">Buen trabajo en el aula</p>
+
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 max-w-2xl mx-auto mb-8">
+        <div class="bg-slate-900/80 border border-slate-700 rounded-2xl p-4">
+          <div class="text-xs font-bold uppercase text-slate-400">Aciertos</div>
+          <div id="sumCorrect" class="text-3xl font-black text-emerald-400 mt-1">0</div>
+        </div>
+        <div class="bg-slate-900/80 border border-slate-700 rounded-2xl p-4">
+          <div class="text-xs font-bold uppercase text-slate-400">Total palabras</div>
+          <div id="sumTotal" class="text-3xl font-black text-white mt-1">0</div>
+        </div>
+        <div class="bg-slate-900/80 border border-slate-700 rounded-2xl p-4">
+          <div class="text-xs font-bold uppercase text-slate-400">Tiempo restante</div>
+          <div id="sumTime" class="text-3xl font-black text-sky-400 mt-1">0s</div>
+        </div>
+        <div class="bg-slate-900/80 border border-slate-700 rounded-2xl p-4">
+          <div class="text-xs font-bold uppercase text-slate-400">Errores</div>
+          <div id="sumErrors" class="text-3xl font-black text-rose-400 mt-1">0</div>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-center gap-4">
+        <button id="btnPlayAgain" class="btn-3d px-8 py-3.5 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 border-b-4 border-emerald-700 text-slate-950 font-black text-lg shadow-lg">
+          🔄 Volver a jugar
+        </button>
+        <button id="btnBackToMenu" class="btn-3d px-8 py-3.5 rounded-2xl bg-slate-700 hover:bg-slate-600 border-b-4 border-slate-900 text-white font-bold text-lg shadow-lg">
+          Elegir otro tema
+        </button>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- MODAL: Editor de listas -->
+  <div id="editorModal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-3xl w-full max-w-4xl max-h-[90vh] flex flex-col shadow-2xl pop-in">
+      <div class="flex items-center justify-between px-6 py-4 border-b border-slate-700">
+        <div>
+          <h2 class="text-xl font-black text-white">📝 Editor de listas de vocabulario</h2>
+          <p class="text-xs text-slate-400">Organiza por Materia, Curso y Tema o pega una lista rápida</p>
+        </div>
+        <button data-close="editorModal" class="w-9 h-9 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-lg">✕</button>
+      </div>
+
+      <div class="p-6 overflow-y-auto flex-1 space-y-5">
+        <!-- Barra de Importar / Exportar JSON -->
+        <div class="flex flex-wrap items-center gap-3 bg-slate-800/70 p-3.5 rounded-2xl border border-slate-700">
+          <button id="btnDownloadJson" class="btn-3d px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-bold flex items-center gap-2">
+            <span>⬇️</span> Descargar JSON
+          </button>
+
+          <label class="btn-3d cursor-pointer px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-sm font-bold flex items-center gap-2">
+            <span>⬆️</span> Cargar JSON local
+            <input id="inputJsonFile" type="file" accept=".json,application/json" class="hidden" />
+          </label>
+
+          <button id="btnResetDefaults" class="btn-3d ml-auto px-3 py-2 rounded-xl bg-slate-700 hover:bg-slate-600 text-slate-200 text-xs font-semibold">
+            Restaurar ejemplos
+          </button>
+        </div>
+
+        <!-- Formulario para crear / editar grupo -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="block text-xs font-bold uppercase text-slate-400 mb-1">Materia</label>
+            <div class="flex flex-col gap-1.5">
+              <select id="selectEditMateria" class="w-full bg-slate-800 border border-slate-600 rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-400">
+                <option value="">— Elegir existente —</option>
+              </select>
+              <input id="editMateria" type="text" placeholder="O escribe una nueva (Ej. English)" autocomplete="off" class="w-full bg-slate-800 border border-slate-600 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-indigo-400" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-bold uppercase text-slate-400 mb-1">Curso</label>
+            <div class="flex flex-col gap-1.5">
+              <select id="selectEditCurso" class="w-full bg-slate-800 border border-slate-600 rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-400">
+                <option value="">— Elegir existente —</option>
+              </select>
+              <input id="editCurso" type="text" placeholder="O escribe uno nuevo (Ej. 5º Primaria)" autocomplete="off" class="w-full bg-slate-800 border border-slate-600 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-indigo-400" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-bold uppercase text-slate-400 mb-1">Tema</label>
+            <div class="flex flex-col gap-1.5">
+              <select id="selectEditTema" class="w-full bg-slate-800 border border-slate-600 rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-400">
+                <option value="">— Elegir existente —</option>
+              </select>
+              <input id="editTema" type="text" placeholder="O escribe uno nuevo (Ej. Jobs & Art)" autocomplete="off" class="w-full bg-slate-800 border border-slate-600 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-indigo-400" />
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold uppercase text-slate-400 mb-1">
+            Pega tu lista de palabras (formato opcional: <span class="text-emerald-300 font-mono">PALABRA | definición o frase | url_imagen</span>)
+          </label>
+          <textarea id="editWords" rows="5" placeholder="ARTIST | Persona que pinta o hace esculturas | https://...&#10;TEACHER | Persona que enseña en el colegio&#10;DOCTOR"
+            class="w-full bg-slate-800 border border-slate-600 rounded-xl p-3 text-sm text-white font-mono focus:outline-none focus:ring-2 focus:ring-indigo-400"></textarea>
+        </div>
+
+        <div class="flex flex-wrap gap-3">
+          <button id="btnSaveGroup" class="btn-3d px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 border-b-2 border-indigo-800 text-white font-bold text-sm">
+            💾 Guardar / Actualizar grupo
+          </button>
+          <button id="btnAppendGroup" class="btn-3d px-5 py-2.5 rounded-xl bg-slate-700 hover:bg-slate-600 text-white font-semibold text-sm">
+            ➕ Añadir palabras al grupo existente
+          </button>
+        </div>
+
+        <!-- Lista de grupos guardados -->
+        <div>
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+            <h3 class="text-sm font-bold uppercase tracking-wider text-slate-400">Grupos guardados</h3>
+          </div>
+          <!-- Filtros de grupos en el editor -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 mb-3">
+            <select id="editorFilterMateria" class="w-full bg-slate-800 border border-slate-600 rounded-xl px-3 py-2 text-xs sm:text-sm text-white focus:outline-none focus:ring-2 focus:ring-indigo-400">
+              <option value="">Todas las materias</option>
+            </select>
+            <select id="editorFilterCurso" class="w-full bg-slate-800 border border-slate-600 rounded-xl px-3 py-2 text-xs sm:text-sm text-white focus:outline-none focus:ring-2 focus:ring-indigo-400">
+              <option value="">Todos los cursos</option>
+            </select>
+            <select id="editorFilterTema" class="w-full bg-slate-800 border border-slate-600 rounded-xl px-3 py-2 text-xs sm:text-sm text-white focus:outline-none focus:ring-2 focus:ring-indigo-400">
+              <option value="">Todos los temas</option>
+            </select>
+          </div>
+          <div id="savedGroupsList" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: Ajustes / Google Drive -->
+  <div id="settingsModal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-3xl w-full max-w-lg shadow-2xl pop-in">
+      <div class="flex items-center justify-between px-6 py-4 border-b border-slate-700">
+        <h2 class="text-xl font-black text-white">⚙️ Ajustes de Google Drive</h2>
+        <button data-close="settingsModal" class="w-9 h-9 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-lg">✕</button>
+      </div>
+      <div class="p-6 space-y-4">
+        <p class="text-sm text-slate-300 leading-relaxed">
+          Al abrir la app, se intenta cargar automáticamente tu JSON desde la URL de Google Drive o Google Apps Script indicada abajo.
+          Si no responde en <strong class="text-amber-300">5 segundos</strong>, se cargan los datos locales automáticamente.
+        </p>
+
+        <div>
+          <label class="block text-xs font-bold uppercase text-slate-400 mb-1.5">URL del JSON en Drive / Apps Script</label>
+          <input id="inputDriveUrl" type="url" placeholder="https://script.google.com/macros/s/.../exec"
+            class="w-full bg-slate-800 border border-slate-600 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-emerald-400" />
+        </div>
+
+        <div class="flex flex-wrap items-center justify-end gap-3 pt-2">
+          <button id="btnTestDrive" class="btn-3d px-4 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 border-b-2 border-sky-800 text-white text-sm font-bold">
+            🔄 Probar conexión
+          </button>
+          <button id="btnSaveDriveUrl" class="btn-3d px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 border-b-2 border-emerald-800 text-white text-sm font-bold">
+            💾 Guardar URL
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Lightbox para ampliar imagen de pista -->
+  <div id="imageLightbox" class="hidden fixed inset-0 z-[70] bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-6 cursor-zoom-out">
+    <img id="lightboxImg" src="" alt="Imagen ampliada" class="max-w-[92vw] max-h-[88vh] object-contain rounded-2xl shadow-2xl border border-slate-600" />
+  </div>
+
+  <!-- MODAL: Confirmar salida -->
+  <div id="confirmQuitModal" class="hidden fixed inset-0 z-[65] bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-3xl w-full max-w-sm p-6 text-center shadow-2xl pop-in">
+      <div class="text-4xl mb-3">⚠️</div>
+      <h3 class="text-xl font-black text-white mb-2">¿Salir de la partida?</h3>
+      <p class="text-sm text-slate-300 mb-6">Se perderá el progreso de las palabras de esta sesión.</p>
+      <div class="flex items-center justify-center gap-3">
+        <button id="btnCancelQuit" class="btn-3d flex-1 px-4 py-2.5 rounded-xl bg-slate-700 hover:bg-slate-600 border-b-2 border-slate-900 text-white font-bold text-sm">
+          Cancelar
+        </button>
+        <button id="btnConfirmQuit" class="btn-3d flex-1 px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 border-b-2 border-rose-800 text-white font-bold text-sm">
+          Sí, salir
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast / Notificación discreta (sin alert) -->
+  <div id="toast" class="fixed bottom-5 right-5 z-[60] hidden bg-slate-900 border border-slate-600 text-white px-5 py-3 rounded-2xl shadow-2xl font-semibold text-sm flex items-center gap-2">
+    <span id="toastIcon">ℹ️</span>
+    <span id="toastMsg"></span>
+  </div>
+
+  <script>
+    /* =====================================================================
+       1. DATOS POR DEFECTO (Primaria: English, Naturales, Lengua)
+       ===================================================================== */
+    const DEFAULT_LIBRARY = [
+      {
+        materia: "English",
+        curso: "5º Primaria",
+        tema: "Jobs & Art",
+        words: ["ARTIST", "TEACHER", "DOCTOR", "SCIENTIST", "PILOT", "FARMER", "SINGER", "DANCER", "CHEF", "NURSE"]
+      },
+      {
+        materia: "English",
+        curso: "6º Primaria",
+        tema: "Nature & Travel",
+        words: ["MOUNTAIN", "VOLCANO", "ISLAND", "FOREST", "DESERT", "AIRPORT", "PASSPORT", "COMPASS", "JOURNEY", "BRIDGE"]
+      },
+      {
+        materia: "Naturales",
+        curso: "5º Primaria",
+        tema: "Ecosistemas y Animales",
+        words: ["MAMIFERO", "REPTIL", "ANFIBIO", "HERBIVORO", "CARNIVORO", "BOSQUE", "PRADERA", "OCEANO", "CLIMA", "PLANTAS"]
+      },
+      {
+        materia: "Lengua",
+        curso: "5º Primaria",
+        tema: "Categorías Gramaticales",
+        words: ["SUSTANTIVO", "ADJETIVO", "VERBO", "ADVERBIO", "PRONOMBRE", "SINONIMO", "ANTONIMO", "SILABA", "ORACION", "DIPTONGO"]
+      }
+    ];
+
+    const STORAGE_KEYS = {
+      library: "ordena_palabra_library_v1",
+      driveUrl: "ordena_palabra_drive_url_v1",
+      timeSeconds: "ordena_palabra_time_v1",
+      muted: "ordena_palabra_muted_v1"
+    };
+
+    /* =====================================================================
+       2. ESTADO GLOBAL
+       ===================================================================== */
+    const state = {
+      library: [],
+      initialTime: 40,
+      editingGroupIndex: null,
+      // Partida activa
+      activeGroup: null,
+      wordList: [],
+      currentWordIndex: 0,
+      targetWord: "",
+      currentClue: null, // { word, definition, image }
+      // Cada ficha: { id, char, wrong: boolean, wrongTimer: number|null }
+      tiles: [],
+      // Índices de posición que ya otorgaron el bono +1% para evitar trampas
+      awardedPositions: new Set(),
+      lockedPrefixLength: 0,
+      score: 0,
+      errors: 0,
+      timeRemaining: 40,
+      lastCountdownSecond: null,
+      timerInterval: null,
+      wordCompleted: false,
+      gameActive: false,
+      // Drag & Drop
+      dragIndex: null,
+      dragEl: null
+    };
+
+    /* =====================================================================
+       3. AUDIO (Web Audio API - sin URLs externas)
+       ===================================================================== */
+    let audioCtx = null;
+
+    function ensureAudio() {
+      if (!audioCtx) {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        if (AudioContext) audioCtx = new AudioContext();
+      }
+      if (audioCtx && audioCtx.state === "suspended") {
+        audioCtx.resume();
+      }
+    }
+
+    function playTone(freq, duration = 0.12, type = "sine", volume = 0.15) {
+      if (state.muted) return;
+      try {
+        ensureAudio();
+        if (!audioCtx) return;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+        gain.gain.setValueAtTime(volume, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + duration);
+      } catch (e) {
+        // Silenciar si el navegador bloquea el audio
+      }
+    }
+
+    function soundCorrectLetter() {
+      playTone(587.33, 0.1, "triangle", 0.18); // Re5
+      setTimeout(() => playTone(880, 0.14, "triangle", 0.15), 60); // La5
+    }
+
+    function soundWrong() {
+      playTone(220, 0.18, "sawtooth", 0.12);
+      setTimeout(() => playTone(185, 0.22, "sawtooth", 0.12), 90);
+    }
+
+    function soundWordComplete() {
+      const notes = [523.25, 659.25, 783.99, 1046.5];
+      notes.forEach((n, i) => setTimeout(() => playTone(n, 0.18, "triangle", 0.16), i * 85));
+    }
+
+    function soundTimeUp() {
+      playTone(300, 0.25, "square", 0.1);
+      setTimeout(() => playTone(200, 0.4, "square", 0.1), 220);
+    }
+
+    function soundCountdownBeep() {
+      // "tu" ruidoso para los últimos 5 segundos
+      playTone(260, 0.22, "square", 0.42);
+    }
+
+    /* =====================================================================
+       4. UTILIDADES DE INTERFAZ Y STORAGE
+       ===================================================================== */
+    const $ = (id) => document.getElementById(id);
+
+    let toastTimer = null;
+    function showToast(msg, icon = "ℹ️", duration = 3000) {
+      $("toastIcon").textContent = icon;
+      $("toastMsg").textContent = msg;
+      $("toast").classList.remove("hidden");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => $("toast").classList.add("hidden"), duration);
+    }
+
+    function saveLibraryLocal() {
+      try {
+        localStorage.setItem(STORAGE_KEYS.library, JSON.stringify(state.library));
+      } catch (e) {
+        console.warn("No se pudo guardar en localStorage:", e);
+      }
+    }
+
+    function loadLocalData() {
+      try {
+        const savedLib = localStorage.getItem(STORAGE_KEYS.library);
+        if (savedLib) {
+          const parsed = JSON.parse(savedLib);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            state.library = parsed;
+          } else {
+            state.library = structuredClone(DEFAULT_LIBRARY);
+          }
+        } else {
+          state.library = structuredClone(DEFAULT_LIBRARY);
+        }
+
+        state.driveUrl = localStorage.getItem(STORAGE_KEYS.driveUrl) || "";
+        const savedTime = parseInt(localStorage.getItem(STORAGE_KEYS.timeSeconds), 10);
+        if (!isNaN(savedTime) && savedTime >= 10 && savedTime <= 600) {
+          state.initialTime = savedTime;
+          $("inputTimeSeconds").value = savedTime;
+        }
+        state.muted = localStorage.getItem(STORAGE_KEYS.muted) === "true";
+        updateSoundButton();
+      } catch (e) {
+        state.library = structuredClone(DEFAULT_LIBRARY);
+      }
+      populateFilters();
+      renderSavedGroupsList();
+    }
+
+    function updateSoundButton() {
+      $("soundIcon").textContent = state.muted ? "🔇" : "🔊";
+      $("soundLabel").textContent = state.muted ? "Silenciado" : "Sonido";
+    }
+
+    function setDriveStatus(text, colorClass = "text-amber-300", dotClass = "bg-amber-400") {
+      $("driveText").textContent = text;
+      $("driveStatus").className = `text-[11px] sm:text-xs font-medium flex items-center gap-1.5 ${colorClass}`;
+      $("driveDot").className = `inline-block w-2 h-2 rounded-full ${dotClass}`;
+    }
+
+    /* =====================================================================
+       5. CARGA AUTOMÁTICA DESDE GOOGLE DRIVE (Timeout exacto de 5s)
+       ===================================================================== */
+    async function loadFromDriveWithTimeout(url) {
+      if (!url || !url.trim()) {
+        setDriveStatus("Modo local (sin URL de Drive configurada)", "text-slate-300", "bg-slate-400");
+        loadLocalData();
+        return;
+      }
+
+      setDriveStatus("Intentando conectar con Drive (máx. 5s)...", "text-amber-300", "bg-amber-400 animate-pulse");
+
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 5000);
+
+      try {
+        const res = await fetch(url.trim(), { signal: controller.signal, cache: "no-store" });
+        clearTimeout(timeoutId);
+
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+
+        const normalized = normalizeLibraryJson(data);
+        if (normalized.length === 0) throw new Error("JSON vacío o formato no válido");
+
+        state.library = normalized;
+        saveLibraryLocal();
+        populateFilters();
+        renderSavedGroupsList();
+        setDriveStatus("Conectado a Google Drive (JSON cargado)", "text-emerald-300", "bg-emerald-400");
+        showToast("Vocabulario actualizado desde Google Drive", "☁️");
+      } catch (err) {
+        clearTimeout(timeoutId);
+        const isTimeout = err.name === "AbortError";
+        setDriveStatus(
+          isTimeout
+            ? "Drive no respondió en 5s — cargado archivo local"
+            : "Error en Drive — cargado archivo local",
+          "text-sky-300",
+          "bg-sky-400"
+        );
+        loadLocalData();
+      }
+    }
+
+    function normalizeLibraryJson(data) {
+      // Acepta tanto array directo de grupos como { groups: [...] }
+      const raw = Array.isArray(data) ? data : (Array.isArray(data?.groups) ? data.groups : []);
+      return raw
+        .filter((g) => g && g.materia && g.curso && g.tema && Array.isArray(g.words))
+        .map((g) => ({
+          materia: String(g.materia).trim(),
+          curso: String(g.curso).trim(),
+          tema: String(g.tema).trim(),
+          words: cleanWordEntries(g.words)
+        }))
+        .filter((g) => g.words.length > 0);
+    }
+
+    function normalizeWordEntry(entry) {
+      if (typeof entry === "string") {
+        const parts = entry.split("|").map((p) => p.trim());
+        const word = (parts[0] || "").toUpperCase().replace(/\s+/g, " ").trim();
+        if (word.length < 2) return null;
+        return {
+          word,
+          definition: parts[1] || "",
+          image: parts[2] || ""
+        };
+      }
+      if (entry && typeof entry === "object" && entry.word) {
+        const word = String(entry.word).trim().toUpperCase().replace(/\s+/g, " ").trim();
+        if (word.length < 2) return null;
+        return {
+          word,
+          definition: String(entry.definition || "").trim(),
+          image: String(entry.image || "").trim()
+        };
+      }
+      return null;
+    }
+
+    function cleanWordEntries(entries) {
+      const seen = new Set();
+      const result = [];
+      for (const raw of entries) {
+        const item = normalizeWordEntry(raw);
+        if (item && !seen.has(item.word)) {
+          seen.add(item.word);
+          result.push(item);
+        }
+      }
+      return result;
+    }
+
+    function cleanWordList(text) {
+      const lines = String(text)
+        .split(/\r?\n/)
+        .map((l) => l.trim())
+        .filter(Boolean);
+      const rawEntries = [];
+      for (const line of lines) {
+        if (line.includes("|")) {
+          rawEntries.push(line);
+        } else {
+          // Permitir también pegar palabras separadas por comas o punto y coma
+          line.split(/[,;]+/).forEach((part) => {
+            if (part.trim()) rawEntries.push(part.trim());
+          });
+        }
+      }
+      return cleanWordEntries(rawEntries);
+    }
+
+    function getEntryWord(entry) {
+      return typeof entry === "string" ? entry : entry.word;
+    }
+
+    function formatEntryForEditor(entry) {
+      if (typeof entry === "string") return entry;
+      const parts = [entry.word];
+      if (entry.definition || entry.image) parts.push(entry.definition || "");
+      if (entry.image) parts.push(entry.image);
+      return parts.join(" | ");
+    }
+
+    /* =====================================================================
+       6. FILTROS POR MATERIA, CURSO Y TEMA
+       ===================================================================== */
+    function populateFilters() {
+      const mSelect = $("filterMateria");
+      const cSelect = $("filterCurso");
+      const tSelect = $("filterTema");
+
+      const prevM = mSelect.value;
+      const materias = [...new Set(state.library.map((g) => g.materia))].sort();
+      mSelect.innerHTML = materias.map((m) => `<option value="${escapeHtml(m)}">${escapeHtml(m)}</option>`).join("");
+      if (materias.includes(prevM)) mSelect.value = prevM;
+
+      updateCursoFilter();
+    }
+
+    function updateCursoFilter() {
+      const m = $("filterMateria").value;
+      const cSelect = $("filterCurso");
+      const prevC = cSelect.value;
+      const cursos = [...new Set(state.library.filter((g) => g.materia === m).map((g) => g.curso))].sort();
+      cSelect.innerHTML = cursos.map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("");
+      if (cursos.includes(prevC)) cSelect.value = prevC;
+      updateTemaFilter();
+    }
+
+    function updateTemaFilter() {
+      const m = $("filterMateria").value;
+      const c = $("filterCurso").value;
+      const tSelect = $("filterTema");
+      const prevT = tSelect.value;
+      const temas = state.library.filter((g) => g.materia === m && g.curso === c).map((g) => g.tema);
+      tSelect.innerHTML = temas.map((t) => `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`).join("");
+      if (temas.includes(prevT)) tSelect.value = prevT;
+      updateGroupInfoText();
+    }
+
+    function getSelectedGroup() {
+      const m = $("filterMateria").value;
+      const c = $("filterCurso").value;
+      const t = $("filterTema").value;
+      return state.library.find((g) => g.materia === m && g.curso === c && g.tema === t) || null;
+    }
+
+    function updateGroupInfoText() {
+      const g = getSelectedGroup();
+      if (!g) {
+        $("groupInfoText").textContent = "No hay grupos disponibles. Crea uno en el Editor de listas.";
+        $("btnStartGame").disabled = true;
+        return;
+      }
+      $("btnStartGame").disabled = false;
+      $("groupInfoText").innerHTML = `Grupo seleccionado: <strong class="text-white">${escapeHtml(g.materia)}</strong> · <strong class="text-white">${escapeHtml(g.curso)}</strong> · <strong class="text-white">${escapeHtml(g.tema)}</strong> — <span class="text-amber-300 font-bold">${g.words.length} palabras</span>`;
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, (s) => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      })[s]);
+    }
+
+    /* =====================================================================
+       7. ALGORITMO DE DESORDEN TOTAL (DERANGEMENT)
+       Garantiza que ninguna letra quede en su posición original si es posible
+       ===================================================================== */
+    function derangeLetters(word) {
+      const target = word.split("");
+      const n = target.length;
+      if (n <= 1) return target.slice();
+
+      // Si hay espacios (varias palabras), desordenamos solo las letras y dejamos los espacios fijos en su sitio
+      const letterIndices = [];
+      const letters = [];
+      for (let i = 0; i < n; i++) {
+        if (target[i] !== " ") {
+          letterIndices.push(i);
+          letters.push(target[i]);
+        }
+      }
+      // Si hay espacios (varias palabras), desordenamos cada palabra por separado sin mezclar sus letras
+      if (word.includes(" ")) {
+        return word
+          .split(" ")
+          .map((part) => derangeLetters(part).join(""))
+          .join(" ")
+          .split("");
+      }
+
+      // Intentos rápidos aleatorios (muy eficiente para palabras de longitud >= 2)
+      for (let attempt = 0; attempt < 250; attempt++) {
+        const arr = target.slice();
+        for (let i = n - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [arr[i], arr[j]] = [arr[j], arr[i]];
+        }
+        let anyMatch = false;
+        for (let i = 0; i < n; i++) {
+          if (arr[i] === target[i]) {
+            anyMatch = true;
+            break;
+          }
+        }
+        if (!anyMatch) return arr;
+      }
+
+      // Fallback determinista: rotación circular garantizando el menor número de coincidencias
+      for (let shift = 1; shift < n; shift++) {
+        const rotated = target.map((_, i) => target[(i + shift) % n]);
+        if (rotated.every((ch, i) => ch !== target[i])) return rotated;
+      }
+
+      // Último recurso (ej: palabras con más de la mitad de la misma letra, matemáticamente imposible derangement perfecto)
+      return target.slice().reverse();
+    }
+
+    /* =====================================================================
+       8. LÓGICA DEL JUEGO
+       ===================================================================== */
+    function startGame() {
+      const group = getSelectedGroup();
+      if (!group || group.words.length === 0) {
+        showToast("Selecciona un grupo con palabras antes de jugar", "⚠️");
+        return;
+      }
+
+      const rawTime = parseInt($("inputTimeSeconds").value, 10);
+      state.initialTime = isNaN(rawTime) ? 60 : Math.max(10, Math.min(600, rawTime));
+      $("inputTimeSeconds").value = state.initialTime;
+      localStorage.setItem(STORAGE_KEYS.timeSeconds, String(state.initialTime));
+
+      state.activeGroup = group;
+      // Barajar el orden de las palabras
+      state.wordList = group.words.slice().sort(() => Math.random() - 0.5);
+      state.currentWordIndex = 0;
+      state.score = 0;
+      state.errors = 0;
+      state.timeRemaining = state.initialTime;
+      state.gameActive = true;
+
+      $("setupPanel").classList.add("hidden");
+      $("summaryArea").classList.add("hidden");
+      $("gameArea").classList.remove("hidden");
+
+      $("currentGroupBadge").textContent = `${group.materia} · ${group.curso} · ${group.tema}`;
+      updateScoreDisplay();
+      loadCurrentWord();
+    }
+
+    function startTimer() {
+      stopTimer();
+      state.lastCountdownSecond = null;
+      updateTimerUI();
+      state.timerInterval = setInterval(() => {
+        if (!state.gameActive || state.wordCompleted) return;
+        state.timeRemaining = Math.max(0, state.timeRemaining - 0.1);
+        const secCeil = Math.ceil(state.timeRemaining);
+        if (secCeil <= 5 && secCeil >= 1 && secCeil !== state.lastCountdownSecond) {
+          state.lastCountdownSecond = secCeil;
+          soundCountdownBeep();
+        }
+        updateTimerUI();
+        if (state.timeRemaining <= 0) {
+          soundTimeUp();
+          stopTimer();
+          state.wordCompleted = true;
+          state.errors++;
+          $("statusMessage").innerHTML = `⏰ ¡Tiempo agotado! Era: <span class="text-amber-300 font-black">${escapeHtml(state.targetWord)}</span>`;
+          $("btnSkip").classList.add("hidden");
+          $("btnNextWord").classList.remove("hidden");
+          renderTiles();
+        }
+      }, 100);
+    }
+
+    function stopTimer() {
+      if (state.timerInterval) {
+        clearInterval(state.timerInterval);
+        state.timerInterval = null;
+      }
+    }
+
+    function updateTimerUI() {
+      $("timerDisplay").textContent = `${state.timeRemaining.toFixed(1)}s`;
+      const pct = Math.min(100, (state.timeRemaining / state.initialTime) * 100);
+      const bar = $("timerBar");
+      bar.style.width = `${pct}%`;
+
+      if (pct > 50) {
+        bar.className = "h-full bg-gradient-to-r from-emerald-400 to-teal-400 transition-all duration-100 ease-linear";
+        $("timerDisplay").className = "text-3xl sm:text-4xl font-black tabular-nums text-emerald-300";
+      } else if (pct > 25) {
+        bar.className = "h-full bg-gradient-to-r from-amber-400 to-orange-400 transition-all duration-100 ease-linear";
+        $("timerDisplay").className = "text-3xl sm:text-4xl font-black tabular-nums text-amber-300";
+      } else {
+        bar.className = "h-full bg-gradient-to-r from-rose-500 to-red-600 transition-all duration-100 ease-linear";
+        $("timerDisplay").className = "text-3xl sm:text-4xl font-black tabular-nums text-rose-400 animate-pulse";
+      }
+    }
+
+    function awardBonusForCount(count) {
+      if (count <= 0) return;
+      const pct = count;
+      const bonus = state.initialTime * 0.01 * count;
+      state.timeRemaining += bonus;
+      updateTimerUI();
+
+      // Animación flotante "+1%", "+2%", "+3%"...
+      const el = document.createElement("div");
+      el.className = "float-bonus absolute left-1/2 top-0 text-emerald-300 font-black text-xl whitespace-nowrap drop-shadow";
+      el.textContent = `+${pct}% (+${bonus.toFixed(1)}s)`;
+      $("bonusContainer").appendChild(el);
+      setTimeout(() => el.remove(), 1000);
+    }
+
+    function loadCurrentWord() {
+      const rawEntry = state.wordList[state.currentWordIndex];
+      state.currentClue = normalizeWordEntry(rawEntry) || { word: String(rawEntry), definition: "", image: "" };
+      state.targetWord = state.currentClue.word;
+      const shuffled = derangeLetters(state.targetWord);
+      state.tiles = shuffled.map((ch, idx) => ({ id: `${idx}-${ch}-${Math.random()}`, char: ch, wrong: false, wrongTimer: null }));
+      state.awardedPositions = new Set();
+      state.wordCompleted = false;
+
+      // Reiniciar el temporizador para cada nueva palabra
+      state.timeRemaining = state.initialTime;
+      startTimer();
+
+      $("progressText").textContent = `${state.currentWordIndex + 1} / ${state.wordList.length}`;
+      $("btnNextWord").classList.add("hidden");
+      $("btnSkip").classList.remove("hidden");
+
+      // Mostrar texto explicativo y/o imagen si existen
+      const hasDef = Boolean(state.currentClue.definition);
+      const hasImg = Boolean(state.currentClue.image);
+      if (hasDef || hasImg) {
+        $("clueCard").classList.remove("hidden");
+        if (hasDef) {
+          $("clueText").textContent = state.currentClue.definition;
+          $("clueText").classList.remove("hidden");
+        } else {
+          $("clueText").classList.add("hidden");
+        }
+        const imgEl = $("clueImage");
+        if (hasImg) {
+          imgEl.src = state.currentClue.image;
+          imgEl.classList.remove("hidden");
+        } else {
+          imgEl.src = "";
+          imgEl.classList.add("hidden");
+        }
+      } else {
+        $("clueCard").classList.add("hidden");
+      }
+
+      $("statusMessage").textContent = "Toca la siguiente letra correcta o arrastra para reordenar";
+      $("statusMessage").className = "mb-5 text-center text-sm sm:text-lg font-bold text-slate-300 min-h-[28px]";
+
+      renderTiles();
+    }
+
+    function updateScoreDisplay() {
+      $("scoreText").textContent = state.score;
+    }
+
+    function getFirstWrongIndex() {
+      for (let i = 0; i < state.targetWord.length; i++) {
+        if (state.tiles[i].char !== state.targetWord[i]) return i;
+      }
+      return state.targetWord.length;
+    }
+
+    function checkPositionsAndProgress() {
+      let allCorrect = true;
+      let newlyCorrectCount = 0;
+
+      for (let i = 0; i < state.targetWord.length; i++) {
+        if (state.tiles[i].char === state.targetWord[i]) {
+          state.tiles[i].wrong = false;
+          if (!state.awardedPositions.has(i)) {
+            state.awardedPositions.add(i);
+            newlyCorrectCount++;
+          }
+        } else {
+          allCorrect = false;
+        }
+      }
+
+      if (newlyCorrectCount > 0) {
+        awardBonusForCount(newlyCorrectCount);
+        if (!allCorrect) {
+          soundCorrectLetter();
+        }
+      }
+
+      if (allCorrect && !state.wordCompleted) {
+        state.wordCompleted = true;
+        stopTimer(); // Detener el temporizador inmediatamente al resolver la palabra
+        state.score++;
+        updateScoreDisplay();
+        soundWordComplete();
+        $("statusMessage").innerHTML = `🎉 ¡Perfecto! <span class="text-emerald-400 font-black">${state.targetWord}</span>`;
+        $("btnSkip").classList.add("hidden");
+        $("btnNextWord").classList.remove("hidden");
+      }
+
+      renderTiles();
+    }
+
+    /* =====================================================================
+       9. RENDERIZADO DE FICHAS GRANDES E INTERACCIÓN (Toque + Drag & Drop)
+       ===================================================================== */
+    function renderTiles() {
+      const container = $("tilesContainer");
+      container.innerHTML = "";
+
+      let wordGroup = document.createElement("div");
+      wordGroup.className = "flex flex-nowrap items-center justify-center gap-2 sm:gap-3 md:gap-4 max-w-full";
+
+      state.tiles.forEach((tile, index) => {
+        if (tile.char === " ") {
+          if (wordGroup.childNodes.length > 0) {
+            container.appendChild(wordGroup);
+            wordGroup = document.createElement("div");
+            wordGroup.className = "flex flex-nowrap items-center justify-center gap-2 sm:gap-3 md:gap-4 max-w-full";
+          }
+          return;
+        }
+
+        const isCorrectPos = tile.char === state.targetWord[index];
+        const el = document.createElement("div");
+        el.dataset.index = String(index);
+        el.textContent = tile.char;
+
+        let colorClass = "tile-neutral";
+        if (isCorrectPos) colorClass = "tile-correct";
+        else if (tile.wrong) colorClass = "tile-wrong";
+
+        el.className = `letter-tile rounded-2xl flex items-center justify-center font-black select-none shrink-0 ${colorClass}`;
+
+        if (!isCorrectPos && !state.wordCompleted) {
+          attachTileInteractions(el, index);
+        }
+
+        wordGroup.appendChild(el);
+      });
+
+      if (wordGroup.childNodes.length > 0) {
+        container.appendChild(wordGroup);
+      }
+    }
+
+    function markTileWrong(tile) {
+      if (!tile) return;
+      tile.wrong = true;
+      if (tile.wrongTimer) clearTimeout(tile.wrongTimer);
+      tile.wrongTimer = setTimeout(() => {
+        tile.wrong = false;
+        tile.wrongTimer = null;
+        renderTiles();
+      }, 2000);
+    }
+
+    function attachTileInteractions(el, index) {
+      let startX = 0;
+      let startY = 0;
+      let moved = false;
+      let activePointerId = null;
+
+      el.addEventListener("pointerdown", (e) => {
+        if (state.wordCompleted) return;
+        e.preventDefault();
+        activePointerId = e.pointerId;
+        startX = e.clientX;
+        startY = e.clientY;
+        moved = false;
+        state.dragIndex = index;
+        state.dragEl = el;
+        try {
+          el.setPointerCapture(e.pointerId);
+        } catch (_) {}
+      });
+
+      el.addEventListener("pointermove", (e) => {
+        if (activePointerId !== e.pointerId || state.dragIndex === null) return;
+        const dx = e.clientX - startX;
+        const dy = e.clientY - startY;
+        if (!moved && (Math.abs(dx) > 8 || Math.abs(dy) > 8)) {
+          moved = true;
+          el.classList.add("tile-dragging");
+        }
+        if (moved) {
+          el.style.transform = `translate(${dx}px, ${dy}px) scale(1.1)`;
+          // Resaltar posible ficha destino
+          document.querySelectorAll(".tile-drop-target").forEach((n) => n.classList.remove("tile-drop-target"));
+          el.style.visibility = "hidden";
+          const under = document.elementFromPoint(e.clientX, e.clientY);
+          el.style.visibility = "visible";
+          if (under && under.classList && under.classList.contains("letter-tile")) {
+            const targetIdx = parseInt(under.dataset.index, 10);
+            if (!isNaN(targetIdx) && targetIdx !== index && state.tiles[targetIdx].char !== state.targetWord[targetIdx]) {
+              under.classList.add("tile-drop-target");
+            }
+          }
+        }
+      });
+
+      const finishPointer = (e) => {
+        if (activePointerId !== e.pointerId) return;
+        try {
+          el.releasePointerCapture(e.pointerId);
+        } catch (_) {}
+        activePointerId = null;
+        el.classList.remove("tile-dragging");
+        el.style.transform = "";
+        document.querySelectorAll(".tile-drop-target").forEach((n) => n.classList.remove("tile-drop-target"));
+
+        if (moved) {
+          // Modo ARRASTRAR Y SOLTAR
+          el.style.visibility = "hidden";
+          const under = document.elementFromPoint(e.clientX, e.clientY);
+          el.style.visibility = "visible";
+          if (under && under.classList && under.classList.contains("letter-tile")) {
+            const targetIdx = parseInt(under.dataset.index, 10);
+            if (!isNaN(targetIdx) && targetIdx !== index && state.tiles[targetIdx].char !== state.targetWord[targetIdx]) {
+              const temp = state.tiles[index];
+              state.tiles[index] = state.tiles[targetIdx];
+              state.tiles[targetIdx] = temp;
+
+              const landedRight = state.tiles[targetIdx].char === state.targetWord[targetIdx] ||
+                                  state.tiles[index].char === state.targetWord[index];
+              if (!landedRight) {
+                state.errors++;
+                soundWrong();
+                markTileWrong(state.tiles[targetIdx]);
+                markTileWrong(state.tiles[index]);
+              }
+              checkPositionsAndProgress();
+              return;
+            }
+          }
+          renderTiles();
+        } else {
+          // Modo TOQUE INTELIGENTE
+          const nextPos = getFirstWrongIndex();
+          if (nextPos >= state.targetWord.length) return;
+          const neededChar = state.targetWord[nextPos];
+          if (state.tiles[index].char === neededChar) {
+            const temp = state.tiles[nextPos];
+            state.tiles[nextPos] = state.tiles[index];
+            state.tiles[index] = temp;
+            checkPositionsAndProgress();
+          } else {
+            state.errors++;
+            soundWrong();
+            markTileWrong(state.tiles[index]);
+            renderTiles();
+          }
+        }
+        state.dragIndex = null;
+        state.dragEl = null;
+      };
+
+      el.addEventListener("pointerup", finishPointer);
+      el.addEventListener("pointercancel", finishPointer);
+    }
+
+    /* =====================================================================
+       10. ACCIONES DE PARTIDA (Saltar, Siguiente, Fin)
+       ===================================================================== */
+    function nextWord() {
+      if (state.currentWordIndex + 1 < state.wordList.length) {
+        state.currentWordIndex++;
+        loadCurrentWord();
+      } else {
+        endGame(false);
+      }
+    }
+
+    function endGame(timeOut) {
+      state.gameActive = false;
+      stopTimer();
+      $("gameArea").classList.add("hidden");
+      $("summaryArea").classList.remove("hidden");
+
+      $("summaryEmoji").textContent = timeOut ? "⏰" : "🏆";
+      $("summaryTitle").textContent = timeOut ? "¡Se acabó el tiempo!" : "¡Lista completada!";
+      $("summarySubtitle").textContent = `${state.activeGroup.materia} · ${state.activeGroup.curso} · ${state.activeGroup.tema}`;
+      $("sumCorrect").textContent = state.score;
+      $("sumTotal").textContent = state.wordList.length;
+      $("sumTime").textContent = `${state.timeRemaining.toFixed(1)}s`;
+      $("sumErrors").textContent = state.errors;
+    }
+
+    /* =====================================================================
+       11. EDITOR DE LISTAS Y JSON (Descargar / Cargar local)
+       ===================================================================== */
+    function populateEditorDatalists() {
+      const mSel = $("selectEditMateria");
+      const cSel = $("selectEditCurso");
+      const tSel = $("selectEditTema");
+      if (!mSel || !cSel || !tSel) return;
+
+      const materias = [...new Set(state.library.map((g) => g.materia))].sort();
+      const cursos = [...new Set(state.library.map((g) => g.curso))].sort();
+      const temas = [...new Set(state.library.map((g) => g.tema))].sort();
+
+      mSel.innerHTML = `<option value="">— Elegir existente —</option>` +
+        materias.map((m) => `<option value="${escapeHtml(m)}">${escapeHtml(m)}</option>`).join("");
+      cSel.innerHTML = `<option value="">— Elegir existente —</option>` +
+        cursos.map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("");
+      tSel.innerHTML = `<option value="">— Elegir existente —</option>` +
+        temas.map((t) => `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`).join("");
+    }
+
+    function populateEditorFilters() {
+      populateEditorDatalists();
+      const mSel = $("editorFilterMateria");
+      const cSel = $("editorFilterCurso");
+      const tSel = $("editorFilterTema");
+      if (!mSel || !cSel || !tSel) return;
+
+      const prevM = mSel.value;
+      const prevC = cSel.value;
+      const prevT = tSel.value;
+
+      const materias = [...new Set(state.library.map((g) => g.materia))].sort();
+      mSel.innerHTML = `<option value="">Todas las materias</option>` +
+        materias.map((m) => `<option value="${escapeHtml(m)}">${escapeHtml(m)}</option>`).join("");
+      if (materias.includes(prevM)) mSel.value = prevM;
+
+      const filteredByM = mSel.value ? state.library.filter((g) => g.materia === mSel.value) : state.library;
+      const cursos = [...new Set(filteredByM.map((g) => g.curso))].sort();
+      cSel.innerHTML = `<option value="">Todos los cursos</option>` +
+        cursos.map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("");
+      if (cursos.includes(prevC)) cSel.value = prevC;
+
+      const filteredByMC = cSel.value ? filteredByM.filter((g) => g.curso === cSel.value) : filteredByM;
+      const temas = [...new Set(filteredByMC.map((g) => g.tema))].sort();
+      tSel.innerHTML = `<option value="">Todos los temas</option>` +
+        temas.map((t) => `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`).join("");
+      if (temas.includes(prevT)) tSel.value = prevT;
+    }
+
+    function renderSavedGroupsList() {
+      populateEditorFilters();
+      const container = $("savedGroupsList");
+      container.innerHTML = "";
+
+      const fm = $("editorFilterMateria")?.value || "";
+      const fc = $("editorFilterCurso")?.value || "";
+      const ft = $("editorFilterTema")?.value || "";
+
+      const visibleGroups = state.library
+        .map((g, idx) => ({ g, idx }))
+        .filter(({ g }) => (!fm || g.materia === fm) && (!fc || g.curso === fc) && (!ft || g.tema === ft));
+
+      if (visibleGroups.length === 0) {
+        container.innerHTML = `<div class="text-slate-400 text-sm col-span-2">No hay grupos que coincidan con el filtro.</div>`;
+        return;
+      }
+
+      visibleGroups.forEach(({ g, idx }) => {
+        const card = document.createElement("div");
+        card.className = "bg-slate-800 border border-slate-700 rounded-2xl p-3.5 flex flex-col gap-2";
+        card.innerHTML = `
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <div class="text-xs font-bold uppercase text-indigo-300">${escapeHtml(g.materia)} · ${escapeHtml(g.curso)}</div>
+              <div class="text-base font-extrabold text-white">${escapeHtml(g.tema)}</div>
+            </div>
+            <span class="px-2 py-0.5 rounded-lg bg-slate-900 text-amber-300 text-xs font-bold">${g.words.length}</span>
+          </div>
+          <div class="text-xs text-slate-400 truncate">${escapeHtml(g.words.map(getEntryWord).join(", "))}</div>
+          <div class="flex items-center gap-2 pt-1">
+            <button data-edit="${idx}" class="px-3 py-1 rounded-lg bg-slate-700 hover:bg-slate-600 text-xs font-bold text-white">Editar</button>
+            <button data-del="${idx}" class="px-3 py-1 rounded-lg bg-rose-900/70 hover:bg-rose-800 text-xs font-bold text-rose-100">Eliminar</button>
+          </div>
+        `;
+        container.appendChild(card);
+      });
+
+      container.querySelectorAll("[data-edit]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const i = parseInt(btn.dataset.edit, 10);
+          const g = state.library[i];
+          state.editingGroupIndex = i;
+          $("editMateria").value = g.materia;
+          $("editCurso").value = g.curso;
+          $("editTema").value = g.tema;
+          $("editWords").value = g.words.map(formatEntryForEditor).join("\n");
+        });
+      });
+
+      container.querySelectorAll("[data-del]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const i = parseInt(btn.dataset.del, 10);
+          state.library.splice(i, 1);
+          if (state.editingGroupIndex === i) state.editingGroupIndex = null;
+          else if (state.editingGroupIndex !== null && state.editingGroupIndex > i) state.editingGroupIndex--;
+          saveLibraryLocal();
+          populateFilters();
+          renderSavedGroupsList();
+          showToast("Grupo eliminado", "🗑️");
+        });
+      });
+    }
+
+    function saveGroupFromEditor(append = false) {
+      const materia = $("editMateria").value.trim();
+      const curso = $("editCurso").value.trim();
+      const tema = $("editTema").value.trim();
+      const words = cleanWordList($("editWords").value);
+
+      if (!materia || !curso || !tema || words.length === 0) {
+        showToast("Completa Materia, Curso, Tema y al menos 1 palabra", "⚠️");
+        return;
+      }
+
+      // Eliminar cualquier grupo sin palabras que pudiera existir
+      state.library = state.library.filter((g) => Array.isArray(g.words) && g.words.length > 0);
+
+      const existingIdx = state.library.findIndex(
+        (g) => g.materia.toLowerCase() === materia.toLowerCase() &&
+               g.curso.toLowerCase() === curso.toLowerCase() &&
+               g.tema.toLowerCase() === tema.toLowerCase()
+      );
+
+      if (state.editingGroupIndex !== null && !append) {
+        const edited = state.library[state.editingGroupIndex];
+        if (edited) {
+          if (existingIdx !== -1 && existingIdx !== state.editingGroupIndex) {
+            state.library[existingIdx].words = words;
+            state.library.splice(state.editingGroupIndex, 1);
+          } else {
+            edited.materia = materia;
+            edited.curso = curso;
+            edited.tema = tema;
+            edited.words = words;
+          }
+          state.editingGroupIndex = null;
+          showToast("Grupo actualizado (sin duplicados vacíos)", "✅");
+        }
+      } else if (existingIdx !== -1) {
+        const existing = state.library[existingIdx];
+        existing.words = append ? cleanWordEntries([...existing.words, ...words]) : words;
+        state.editingGroupIndex = null;
+        showToast(append ? "Palabras añadidas al grupo" : "Grupo actualizado", "✅");
+      } else {
+        state.library.push({ materia, curso, tema, words });
+        state.editingGroupIndex = null;
+        showToast("Nuevo grupo creado", "✅");
+      }
+
+      saveLibraryLocal();
+      populateFilters();
+      renderSavedGroupsList();
+    }
+
+    function downloadJson() {
+      const blob = new Blob([JSON.stringify(state.library, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "vocabulario-ordena-la-palabra.json";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      showToast("JSON descargado correctamente", "⬇️");
+    }
+
+    function handleJsonUpload(e) {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(reader.result);
+          const normalized = normalizeLibraryJson(parsed);
+          if (normalized.length === 0) throw new Error("Sin grupos válidos");
+          state.library = normalized;
+          saveLibraryLocal();
+          populateFilters();
+          renderSavedGroupsList();
+          showToast(`JSON cargado (${normalized.length} grupos)`, "✅");
+        } catch (err) {
+          showToast("El archivo JSON no tiene un formato válido", "❌");
+        }
+        e.target.value = "";
+      };
+      reader.readAsText(file);
+    }
+
+    /* =====================================================================
+       12. EVENTOS E INICIALIZACIÓN
+       ===================================================================== */
+    function bindEvents() {
+      $("filterMateria").addEventListener("change", updateCursoFilter);
+      $("filterCurso").addEventListener("change", updateTemaFilter);
+      $("filterTema").addEventListener("change", updateGroupInfoText);
+
+      $("btnTimeMinus").addEventListener("click", () => {
+        const val = Math.max(10, (parseInt($("inputTimeSeconds").value, 10) || 60) - 5);
+        $("inputTimeSeconds").value = val;
+      });
+      $("btnTimePlus").addEventListener("click", () => {
+        const val = Math.min(600, (parseInt($("inputTimeSeconds").value, 10) || 60) + 5);
+        $("inputTimeSeconds").value = val;
+      });
+
+      $("btnStartGame").addEventListener("click", startGame);
+      $("btnSkip").addEventListener("click", nextWord);
+      $("btnNextWord").addEventListener("click", nextWord);
+      $("btnQuitGame").addEventListener("click", () => {
+        $("confirmQuitModal").classList.remove("hidden");
+      });
+      $("btnCancelQuit").addEventListener("click", () => {
+        $("confirmQuitModal").classList.add("hidden");
+      });
+      $("btnConfirmQuit").addEventListener("click", () => {
+        $("confirmQuitModal").classList.add("hidden");
+        stopTimer();
+        state.gameActive = false;
+        $("gameArea").classList.add("hidden");
+        $("setupPanel").classList.remove("hidden");
+      });
+
+      $("btnPlayAgain").addEventListener("click", startGame);
+      $("btnBackToMenu").addEventListener("click", () => {
+        $("summaryArea").classList.add("hidden");
+        $("setupPanel").classList.remove("hidden");
+      });
+
+      $("btnSound").addEventListener("click", () => {
+        state.muted = !state.muted;
+        localStorage.setItem(STORAGE_KEYS.muted, String(state.muted));
+        updateSoundButton();
+      });
+
+      // Modales
+      $("btnOpenEditor").addEventListener("click", () => {
+        renderSavedGroupsList();
+        $("editorModal").classList.remove("hidden");
+      });
+      $("btnOpenSettings").addEventListener("click", () => {
+        $("inputDriveUrl").value = state.driveUrl;
+        $("settingsModal").classList.remove("hidden");
+      });
+      document.querySelectorAll("[data-close]").forEach((btn) => {
+        btn.addEventListener("click", () => $(btn.dataset.close).classList.add("hidden"));
+      });
+
+      // Editor
+      $("selectEditMateria").addEventListener("change", (e) => {
+        if (e.target.value) $("editMateria").value = e.target.value;
+      });
+      $("selectEditCurso").addEventListener("change", (e) => {
+        if (e.target.value) $("editCurso").value = e.target.value;
+      });
+      $("selectEditTema").addEventListener("change", (e) => {
+        if (e.target.value) $("editTema").value = e.target.value;
+      });
+      $("editorFilterMateria").addEventListener("change", () => {
+        $("editorFilterCurso").value = "";
+        $("editorFilterTema").value = "";
+        renderSavedGroupsList();
+      });
+      $("editorFilterCurso").addEventListener("change", () => {
+        $("editorFilterTema").value = "";
+        renderSavedGroupsList();
+      });
+      $("editorFilterTema").addEventListener("change", renderSavedGroupsList);
+      $("btnSaveGroup").addEventListener("click", () => saveGroupFromEditor(false));
+      $("btnAppendGroup").addEventListener("click", () => saveGroupFromEditor(true));
+      $("btnDownloadJson").addEventListener("click", downloadJson);
+      $("inputJsonFile").addEventListener("change", handleJsonUpload);
+      $("btnResetDefaults").addEventListener("click", () => {
+        state.library = structuredClone(DEFAULT_LIBRARY);
+        saveLibraryLocal();
+        populateFilters();
+        renderSavedGroupsList();
+        showToast("Ejemplos restaurados", "🔄");
+      });
+
+      // Ajustes Drive
+      $("btnSaveDriveUrl").addEventListener("click", () => {
+        state.driveUrl = $("inputDriveUrl").value.trim();
+        localStorage.setItem(STORAGE_KEYS.driveUrl, state.driveUrl);
+        showToast("URL de Google Drive guardada", "💾");
+      });
+      $("btnTestDrive").addEventListener("click", () => {
+        const url = $("inputDriveUrl").value.trim();
+        state.driveUrl = url;
+        localStorage.setItem(STORAGE_KEYS.driveUrl, url);
+        loadFromDriveWithTimeout(url);
+      });
+
+      // Ampliar / cerrar imagen de pista
+      $("clueImage").addEventListener("click", () => {
+        if (!$("clueImage").src || $("clueImage").classList.contains("hidden")) return;
+        $("lightboxImg").src = $("clueImage").src;
+        $("imageLightbox").classList.remove("hidden");
+      });
+      $("imageLightbox").addEventListener("click", () => {
+        $("imageLightbox").classList.add("hidden");
+        $("lightboxImg").src = "";
+      });
+    }
+
+    window.addEventListener("DOMContentLoaded", () => {
+      bindEvents();
+      const savedUrl = localStorage.getItem(STORAGE_KEYS.driveUrl) || "";
+      state.driveUrl = savedUrl;
+      loadFromDriveWithTimeout(savedUrl);
+    });
+  </script>
+</body>
+</html>
