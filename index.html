@@ -568,6 +568,8 @@
       muted: "ordena_palabra_muted_v1"
     };
 
+    const DEFAULT_DRIVE_URL = "https://script.google.com/macros/s/AKfycbzbMU8iVMhNr6tS6szwvjOAUyZN15YoiRtV-SYFboRQzjcIOkAvZp2HYAm-PSOELfkv/exec";
+
     /* =====================================================================
        2. ESTADO GLOBAL
        ===================================================================== */
@@ -694,7 +696,7 @@
           state.library = structuredClone(DEFAULT_LIBRARY);
         }
 
-        state.driveUrl = localStorage.getItem(STORAGE_KEYS.driveUrl) || "";
+        state.driveUrl = (localStorage.getItem(STORAGE_KEYS.driveUrl) || "").trim() || DEFAULT_DRIVE_URL;
         const savedTime = parseInt(localStorage.getItem(STORAGE_KEYS.timeSeconds), 10);
         if (!isNaN(savedTime) && savedTime >= 10 && savedTime <= 600) {
           state.initialTime = savedTime;
@@ -736,11 +738,20 @@
       const timeoutId = setTimeout(() => controller.abort(), 5000);
 
       try {
-        const res = await fetch(url.trim(), { signal: controller.signal, cache: "no-store" });
+        const cleanUrl = url.trim();
+        const sep = cleanUrl.includes("?") ? "&" : "?";
+        const fetchUrl = `${cleanUrl}${sep}t=${Date.now()}`;
+        const res = await fetch(fetchUrl, { signal: controller.signal, redirect: "follow" });
         clearTimeout(timeoutId);
 
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const data = await res.json();
+        const text = await res.text();
+        let data;
+        try {
+          data = JSON.parse(text);
+        } catch (parseErr) {
+          throw new Error("La respuesta no es JSON válido (revisa permisos: 'Cualquier usuario')");
+        }
 
         const normalized = normalizeLibraryJson(data);
         if (normalized.length === 0) throw new Error("JSON vacío o formato no válido");
@@ -761,6 +772,8 @@
           "text-sky-300",
           "bg-sky-400"
         );
+        console.warn("Error cargando Drive:", err);
+        showToast(isTimeout ? "Tiempo agotado (5s) conectando a Drive" : `Drive: ${err.message}`, "⚠️", 5000);
         loadLocalData();
       }
     }
@@ -1657,7 +1670,7 @@
 
     window.addEventListener("DOMContentLoaded", () => {
       bindEvents();
-      const savedUrl = localStorage.getItem(STORAGE_KEYS.driveUrl) || "";
+      const savedUrl = (localStorage.getItem(STORAGE_KEYS.driveUrl) || "").trim() || DEFAULT_DRIVE_URL;
       state.driveUrl = savedUrl;
       loadFromDriveWithTimeout(savedUrl);
     });
