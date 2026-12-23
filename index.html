@@ -210,7 +210,7 @@
 
     <!-- Panel de filtros y temporizador (Inicio / Selección) -->
     <section id="setupPanel" class="bg-slate-800/80 border border-slate-700 rounded-2xl p-4 sm:p-5 shadow-xl">
-      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-3.5 items-end">
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-3.5 items-end">
         <!-- Materia -->
         <div>
           <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1.5">Materia</label>
@@ -230,24 +230,27 @@
         </div>
 
         <!-- Botón Comenzar / Selector de Nivel -->
-        <div class="flex items-end">
+        <div class="md:col-span-3 flex items-end pt-1">
           <div id="difficultyStep" class="w-full flex flex-col gap-1.5">
             <span class="block text-xs font-bold uppercase tracking-wider text-slate-400">Elige nivel</span>
-            <div class="grid grid-cols-3 gap-1.5">
-              <button type="button" data-level="easy" class="btn-level btn-3d px-2 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 border-b-4 border-emerald-800 text-white font-black text-xs sm:text-sm shadow">
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+              <button type="button" data-level="easy" class="btn-level btn-3d px-3 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 border-b-4 border-emerald-800 text-white font-black text-sm shadow whitespace-nowrap">
                 Easy
               </button>
-              <button type="button" data-level="medium" class="btn-level btn-3d px-2 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 border-b-4 border-amber-700 text-slate-950 font-black text-xs sm:text-sm shadow">
+              <button type="button" data-level="medium" class="btn-level btn-3d px-3 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 border-b-4 border-amber-700 text-slate-950 font-black text-sm shadow whitespace-nowrap">
                 Medium
               </button>
-              <button type="button" data-level="hard" class="btn-level btn-3d px-2 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 border-b-4 border-rose-800 text-white font-black text-xs sm:text-sm shadow">
+              <button type="button" data-level="hard" class="btn-level btn-3d px-3 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 border-b-4 border-rose-800 text-white font-black text-sm shadow whitespace-nowrap">
                 Hard
+              </button>
+              <button type="button" data-level="extreme" class="btn-level btn-3d px-3 py-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border-b-4 border-black text-white font-black text-sm shadow whitespace-nowrap">
+                Extreme ☠️
               </button>
             </div>
           </div>
 
-          <div id="startStep" class="hidden w-full flex items-center gap-2">
-            <button type="button" id="btnBackLevel" class="btn-3d px-3 py-2.5 rounded-xl bg-slate-700 hover:bg-slate-600 border-b-4 border-slate-900 text-white font-bold text-sm shadow shrink-0">
+          <div id="startStep" class="hidden w-full flex items-center gap-2.5">
+            <button type="button" id="btnBackLevel" class="btn-3d px-4 py-2.5 rounded-xl bg-slate-700 hover:bg-slate-600 border-b-4 border-slate-900 text-white font-bold text-sm shadow shrink-0">
               ⬅ Atrás
             </button>
             <button id="btnStartGame" class="btn-3d flex-1 px-4 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 border-b-4 border-emerald-700 text-slate-950 font-black text-base shadow-lg">
@@ -261,7 +264,7 @@
       <div class="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm text-slate-300 border-t border-slate-700/70 pt-3">
         <div id="groupInfoText">Cargando grupos de palabras...</div>
         <div id="levelRuleText" class="hidden sm:block font-semibold text-slate-400">
-          Elige un nivel (<span class="text-emerald-300">Easy</span>, <span class="text-amber-300">Medium</span> o <span class="text-rose-300">Hard</span>) para comenzar
+          Elige un nivel (<span class="text-emerald-300">Easy</span>, <span class="text-amber-300">Medium</span>, <span class="text-rose-300">Hard</span> o <span class="text-white">Extreme ☠️</span>) para comenzar
         </div>
       </div>
     </section>
@@ -628,6 +631,16 @@
         bonusPct: 0,
         penaltyPct: 1,
         ruleHtml: `Nivel <strong class="text-rose-300">Hard</strong> (20s) · Cada fallo resta <span class="text-rose-300 underline decoration-rose-400">-1%</span> del tiempo original por cada click`,
+        legendCorrect: "Bien colocada",
+        legendWrong: "Errónea (-1% tiempo)"
+      },
+      extreme: {
+        label: "Extreme ☠️",
+        time: 20,
+        bonusPct: 0,
+        penaltyPct: 1,
+        carryOverAdd: 10,
+        ruleHtml: `Nivel <strong class="text-white">Extreme ☠️</strong> (20s) · Penaliza <span class="text-rose-300 underline decoration-rose-400">-1%</span> por fallo y cada palabra parte del tiempo sobrante <strong class="text-amber-300">+10s</strong> (máx. 20s)`,
         legendCorrect: "Bien colocada",
         legendWrong: "Errónea (-1% tiempo)"
       }
@@ -1003,7 +1016,7 @@
       state.selectedLevel = null;
       $("startStep").classList.add("hidden");
       $("difficultyStep").classList.remove("hidden");
-      $("levelRuleText").innerHTML = `Elige un nivel (<span class="text-emerald-300">Easy</span>, <span class="text-amber-300">Medium</span> o <span class="text-rose-300">Hard</span>) para comenzar`;
+      $("levelRuleText").innerHTML = `Elige un nivel (<span class="text-emerald-300">Easy</span>, <span class="text-amber-300">Medium</span>, <span class="text-rose-300">Hard</span> o <span class="text-white">Extreme ☠️</span>) para comenzar`;
       $("levelRuleText").className = "hidden sm:block font-semibold text-slate-400";
     }
 
@@ -1218,7 +1231,12 @@
       state.wordCompleted = false;
 
       // Reiniciar el temporizador para cada nueva palabra
-      state.timeRemaining = state.initialTime;
+      const lvlCfg = LEVELS[state.selectedLevel];
+      if (lvlCfg && lvlCfg.carryOverAdd && state.currentWordIndex > 0) {
+        state.timeRemaining = Math.min(state.initialTime, state.timeRemaining + lvlCfg.carryOverAdd);
+      } else {
+        state.timeRemaining = state.initialTime;
+      }
       startTimer();
 
       $("progressText").textContent = `${state.currentWordIndex + 1} / ${state.wordList.length}`;
