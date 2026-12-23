@@ -1007,6 +1007,15 @@
     /* =====================================================================
        8. LÓGICA DEL JUEGO
        ===================================================================== */
+    function shuffleArray(arr) {
+      const copy = arr.slice();
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
     function startGame() {
       const group = getSelectedGroup();
       if (!group || group.words.length === 0) {
@@ -1020,8 +1029,8 @@
       localStorage.setItem(STORAGE_KEYS.timeSeconds, String(state.initialTime));
 
       state.activeGroup = group;
-      // Barajar el orden de las palabras
-      state.wordList = group.words.slice().sort(() => Math.random() - 0.5);
+      // Barajar el orden de las palabras de forma totalmente aleatoria (Fisher-Yates)
+      state.wordList = shuffleArray(group.words);
       state.currentWordIndex = 0;
       state.score = 0;
       state.errors = 0;
