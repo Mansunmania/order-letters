@@ -229,32 +229,39 @@
           <select id="filterTema" class="w-full bg-slate-900 border border-slate-600 rounded-xl px-3 py-2.5 text-sm sm:text-base font-semibold text-white focus:outline-none focus:ring-2 focus:ring-emerald-400"></select>
         </div>
 
-        <!-- Temporizador manual -->
-        <div>
-          <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1.5">
-            Tiempo por palabra (seg)
-          </label>
-          <div class="flex items-center gap-2">
-            <button type="button" id="btnTimeMinus" class="px-3 py-2.5 rounded-xl bg-slate-700 hover:bg-slate-600 font-black text-lg leading-none">-</button>
-            <input id="inputTimeSeconds" type="number" min="10" max="600" step="5" value="40"
-              class="w-full text-center bg-slate-900 border border-slate-600 rounded-xl px-2 py-2.5 text-base font-extrabold text-emerald-300 focus:outline-none focus:ring-2 focus:ring-emerald-400" />
-            <button type="button" id="btnTimePlus" class="px-3 py-2.5 rounded-xl bg-slate-700 hover:bg-slate-600 font-black text-lg leading-none">+</button>
-          </div>
-        </div>
-
-        <!-- Botón Comenzar -->
+        <!-- Botón Comenzar / Selector de Nivel -->
         <div class="flex items-end">
-          <button id="btnStartGame" class="btn-3d w-full px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 border-b-4 border-emerald-700 text-slate-950 font-black text-base shadow-lg">
-            ▶ Comenzar
-          </button>
+          <div id="difficultyStep" class="w-full flex flex-col gap-1.5">
+            <span class="block text-xs font-bold uppercase tracking-wider text-slate-400">Elige nivel</span>
+            <div class="grid grid-cols-3 gap-1.5">
+              <button type="button" data-level="easy" class="btn-level btn-3d px-2 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 border-b-4 border-emerald-800 text-white font-black text-xs sm:text-sm shadow">
+                Easy
+              </button>
+              <button type="button" data-level="medium" class="btn-level btn-3d px-2 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 border-b-4 border-amber-700 text-slate-950 font-black text-xs sm:text-sm shadow">
+                Medium
+              </button>
+              <button type="button" data-level="hard" class="btn-level btn-3d px-2 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 border-b-4 border-rose-800 text-white font-black text-xs sm:text-sm shadow">
+                Hard
+              </button>
+            </div>
+          </div>
+
+          <div id="startStep" class="hidden w-full flex items-center gap-2">
+            <button type="button" id="btnBackLevel" class="btn-3d px-3 py-2.5 rounded-xl bg-slate-700 hover:bg-slate-600 border-b-4 border-slate-900 text-white font-bold text-sm shadow shrink-0">
+              ⬅ Atrás
+            </button>
+            <button id="btnStartGame" class="btn-3d flex-1 px-4 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 border-b-4 border-emerald-700 text-slate-950 font-black text-base shadow-lg">
+              ▶ Comenzar
+            </button>
+          </div>
         </div>
       </div>
 
       <!-- Resumen del grupo seleccionado -->
       <div class="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm text-slate-300 border-t border-slate-700/70 pt-3">
         <div id="groupInfoText">Cargando grupos de palabras...</div>
-        <div class="hidden sm:block text-emerald-300 font-semibold">
-          Tiempo para cada palabra · Cada letra bien colocada suma <span class="underline decoration-emerald-400">+1%</span> del tiempo original
+        <div id="levelRuleText" class="hidden sm:block font-semibold text-slate-400">
+          Elige un nivel (<span class="text-emerald-300">Easy</span>, <span class="text-amber-300">Medium</span> o <span class="text-rose-300">Hard</span>) para comenzar
         </div>
       </div>
     </section>
@@ -336,11 +343,11 @@
           </div>
           <div class="flex items-center gap-2">
             <span class="w-4 h-4 rounded bg-emerald-600 inline-block"></span>
-            <span>Bien colocada (+1% tiempo)</span>
+            <span id="legendCorrectText">Bien colocada</span>
           </div>
           <div class="flex items-center gap-2">
             <span class="w-4 h-4 rounded bg-red-600 inline-block"></span>
-            <span>Errónea</span>
+            <span id="legendWrongText">Errónea</span>
           </div>
         </div>
       </div>
@@ -596,6 +603,36 @@
       muted: "ordena_palabra_muted_v1"
     };
 
+    const LEVELS = {
+      easy: {
+        label: "Easy",
+        time: 40,
+        bonusPct: 1,
+        penaltyPct: 0,
+        ruleHtml: `Nivel <strong class="text-emerald-300">Easy</strong> (40s) · Cada letra bien colocada suma <span class="text-emerald-300 underline decoration-emerald-400">+1%</span> del tiempo original`,
+        legendCorrect: "Bien colocada (+1% tiempo)",
+        legendWrong: "Errónea"
+      },
+      medium: {
+        label: "Medium",
+        time: 30,
+        bonusPct: 0,
+        penaltyPct: 0,
+        ruleHtml: `Nivel <strong class="text-amber-300">Medium</strong> (30s) · Sin bonificación ni penalización`,
+        legendCorrect: "Bien colocada",
+        legendWrong: "Errónea"
+      },
+      hard: {
+        label: "Hard",
+        time: 20,
+        bonusPct: 0,
+        penaltyPct: 1,
+        ruleHtml: `Nivel <strong class="text-rose-300">Hard</strong> (20s) · Cada fallo resta <span class="text-rose-300 underline decoration-rose-400">-1%</span> del tiempo original por cada click`,
+        legendCorrect: "Bien colocada",
+        legendWrong: "Errónea (-1% tiempo)"
+      }
+    };
+
     const DEFAULT_DRIVE_URL = "https://script.google.com/macros/s/AKfycbzbMU8iVMhNr6tS6szwvjOAUyZN15YoiRtV-SYFboRQzjcIOkAvZp2HYAm-PSOELfkv/exec";
 
     /* =====================================================================
@@ -604,6 +641,7 @@
     const state = {
       library: [],
       initialTime: 40,
+      selectedLevel: null,
       editingGroupIndex: null,
       // Partida activa
       activeGroup: null,
@@ -728,7 +766,7 @@
         const savedTime = parseInt(localStorage.getItem(STORAGE_KEYS.timeSeconds), 10);
         if (!isNaN(savedTime) && savedTime >= 10 && savedTime <= 600) {
           state.initialTime = savedTime;
-          $("inputTimeSeconds").value = savedTime;
+          if ($("inputTimeSeconds")) $("inputTimeSeconds").value = savedTime;
         }
         state.muted = localStorage.getItem(STORAGE_KEYS.muted) === "true";
         updateSoundButton();
@@ -935,13 +973,38 @@
 
     function updateGroupInfoText() {
       const g = getSelectedGroup();
+      const startBtn = $("btnStartGame");
       if (!g) {
         $("groupInfoText").textContent = "No hay grupos disponibles. Crea uno en el Editor de listas.";
-        $("btnStartGame").disabled = true;
+        if (startBtn) startBtn.disabled = true;
         return;
       }
-      $("btnStartGame").disabled = false;
+      if (startBtn) startBtn.disabled = false;
       $("groupInfoText").innerHTML = `Grupo seleccionado: <strong class="text-white">${escapeHtml(g.materia)}</strong> · <strong class="text-white">${escapeHtml(g.curso)}</strong> · <strong class="text-white">${escapeHtml(g.tema)}</strong> — <span class="text-amber-300 font-bold">${g.words.length} palabras</span>`;
+    }
+
+    function selectLevel(levelKey) {
+      const cfg = LEVELS[levelKey];
+      if (!cfg) return;
+      state.selectedLevel = levelKey;
+      state.initialTime = cfg.time;
+      if ($("inputTimeSeconds")) $("inputTimeSeconds").value = cfg.time;
+
+      $("difficultyStep").classList.add("hidden");
+      $("startStep").classList.remove("hidden");
+
+      $("levelRuleText").innerHTML = cfg.ruleHtml;
+      $("levelRuleText").className = "hidden sm:block font-semibold text-slate-300";
+      $("legendCorrectText").textContent = cfg.legendCorrect;
+      $("legendWrongText").textContent = cfg.legendWrong;
+    }
+
+    function resetLevelSelection() {
+      state.selectedLevel = null;
+      $("startStep").classList.add("hidden");
+      $("difficultyStep").classList.remove("hidden");
+      $("levelRuleText").innerHTML = `Elige un nivel (<span class="text-emerald-300">Easy</span>, <span class="text-amber-300">Medium</span> o <span class="text-rose-300">Hard</span>) para comenzar`;
+      $("levelRuleText").className = "hidden sm:block font-semibold text-slate-400";
     }
 
     function escapeHtml(str) {
@@ -1022,10 +1085,14 @@
         showToast("Selecciona un grupo con palabras antes de jugar", "⚠️");
         return;
       }
+      if (!state.selectedLevel) {
+        showToast("Elige un nivel (Easy, Medium o Hard) antes de comenzar", "⚠️");
+        return;
+      }
 
-      const rawTime = parseInt($("inputTimeSeconds").value, 10);
-      state.initialTime = isNaN(rawTime) ? 60 : Math.max(10, Math.min(600, rawTime));
-      $("inputTimeSeconds").value = state.initialTime;
+      const rawTime = parseInt($("inputTimeSeconds")?.value, 10);
+      state.initialTime = isNaN(rawTime) ? LEVELS[state.selectedLevel].time : Math.max(10, Math.min(600, rawTime));
+      if ($("inputTimeSeconds")) $("inputTimeSeconds").value = state.initialTime;
       localStorage.setItem(STORAGE_KEYS.timeSeconds, String(state.initialTime));
 
       state.activeGroup = group;
@@ -1041,7 +1108,8 @@
       $("summaryArea").classList.add("hidden");
       $("gameArea").classList.remove("hidden");
 
-      $("currentGroupBadge").textContent = `${group.materia} · ${group.curso} · ${group.tema}`;
+      const lvlLabel = LEVELS[state.selectedLevel].label;
+      $("currentGroupBadge").textContent = `${lvlLabel} · ${group.materia} · ${group.curso} · ${group.tema}`;
       updateScoreDisplay();
       loadCurrentWord();
     }
@@ -1099,8 +1167,10 @@
 
     function awardBonusForCount(count) {
       if (count <= 0) return;
-      const pct = count;
-      const bonus = state.initialTime * 0.01 * count;
+      const cfg = LEVELS[state.selectedLevel];
+      if (!cfg || cfg.bonusPct <= 0) return;
+      const pct = count * cfg.bonusPct;
+      const bonus = state.initialTime * (pct / 100);
       state.timeRemaining += bonus;
       updateTimerUI();
 
@@ -1110,6 +1180,32 @@
       el.textContent = `+${pct}% (+${bonus.toFixed(1)}s)`;
       $("bonusContainer").appendChild(el);
       setTimeout(() => el.remove(), 1000);
+    }
+
+    function applyPenaltyForMistake() {
+      const cfg = LEVELS[state.selectedLevel];
+      if (!cfg || cfg.penaltyPct <= 0) return;
+      const penalty = state.initialTime * (cfg.penaltyPct / 100);
+      state.timeRemaining = Math.max(0, state.timeRemaining - penalty);
+      updateTimerUI();
+
+      // Feedback visual inmediato en el temporizador
+      const timerEl = $("timerDisplay");
+      if (timerEl) {
+        timerEl.classList.remove("text-emerald-300", "text-amber-300");
+        timerEl.classList.add("text-rose-400", "scale-110");
+        setTimeout(() => {
+          timerEl.classList.remove("scale-110");
+          updateTimerUI();
+        }, 280);
+      }
+
+      // Animación flotante "-1%"
+      const el = document.createElement("div");
+      el.className = "float-bonus absolute left-1/2 top-0 text-rose-400 font-black text-xl whitespace-nowrap drop-shadow";
+      el.textContent = `-${cfg.penaltyPct}% (-${penalty.toFixed(1)}s)`;
+      $("bonusContainer").appendChild(el);
+      setTimeout(() => el.remove(), 1100);
     }
 
     function loadCurrentWord() {
@@ -1353,6 +1449,7 @@
               if (!landedRight) {
                 state.errors++;
                 soundWrong();
+                applyPenaltyForMistake();
                 markTileWrong(state.tiles[targetIdx]);
                 markTileWrong(state.tiles[index]);
               }
@@ -1374,6 +1471,7 @@
           } else {
             state.errors++;
             soundWrong();
+            applyPenaltyForMistake();
             markTileWrong(state.tiles[index]);
             renderTiles();
           }
@@ -1617,18 +1715,25 @@
        12. EVENTOS E INICIALIZACIÓN
        ===================================================================== */
     function bindEvents() {
-      $("filterMateria").addEventListener("change", updateCursoFilter);
-      $("filterCurso").addEventListener("change", updateTemaFilter);
-      $("filterTema").addEventListener("change", updateGroupInfoText);
+      $("filterMateria")?.addEventListener("change", updateCursoFilter);
+      $("filterCurso")?.addEventListener("change", updateTemaFilter);
+      $("filterTema")?.addEventListener("change", updateGroupInfoText);
 
-      $("btnTimeMinus").addEventListener("click", () => {
+      $("btnTimeMinus")?.addEventListener("click", () => {
+        if (!$("inputTimeSeconds")) return;
         const val = Math.max(10, (parseInt($("inputTimeSeconds").value, 10) || 60) - 5);
         $("inputTimeSeconds").value = val;
       });
-      $("btnTimePlus").addEventListener("click", () => {
+      $("btnTimePlus")?.addEventListener("click", () => {
+        if (!$("inputTimeSeconds")) return;
         const val = Math.min(600, (parseInt($("inputTimeSeconds").value, 10) || 60) + 5);
         $("inputTimeSeconds").value = val;
       });
+
+      document.querySelectorAll("[data-level]").forEach((btn) => {
+        btn.addEventListener("click", () => selectLevel(btn.dataset.level));
+      });
+      $("btnBackLevel").addEventListener("click", resetLevelSelection);
 
       $("btnStartGame").addEventListener("click", startGame);
       $("btnSkip").addEventListener("click", nextWord);
