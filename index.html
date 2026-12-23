@@ -389,7 +389,7 @@
           <div id="sumTotal" class="text-3xl font-black text-white mt-1">0</div>
         </div>
         <div class="bg-slate-900/80 border border-slate-700 rounded-2xl p-4">
-          <div class="text-xs font-bold uppercase text-slate-400">Tiempo restante</div>
+          <div class="text-xs font-bold uppercase text-slate-400">Tiempo total</div>
           <div id="sumTime" class="text-3xl font-black text-sky-400 mt-1">0s</div>
         </div>
         <div class="bg-slate-900/80 border border-slate-700 rounded-2xl p-4">
@@ -675,6 +675,8 @@
       score: 0,
       errors: 0,
       timeRemaining: 40,
+      wordStartTime: 40,
+      totalTimeSpent: 0,
       lastCountdownSecond: null,
       timerInterval: null,
       wordCompleted: false,
@@ -1120,6 +1122,7 @@
       state.currentWordIndex = 0;
       state.score = 0;
       state.errors = 0;
+      state.totalTimeSpent = 0;
       state.timeRemaining = state.initialTime;
       state.gameActive = true;
 
@@ -1149,6 +1152,7 @@
         if (state.timeRemaining <= 0) {
           soundTimeUp();
           stopTimer();
+          state.totalTimeSpent += state.wordStartTime;
           state.wordCompleted = true;
           state.errors++;
           $("statusMessage").innerHTML = `⏰ ¡Tiempo agotado! Era: <span class="text-amber-300 font-black">${escapeHtml(state.targetWord)}</span>`;
@@ -1243,6 +1247,7 @@
       } else {
         state.timeRemaining = state.initialTime;
       }
+      state.wordStartTime = state.timeRemaining;
       startTimer();
 
       $("progressText").textContent = `${state.currentWordIndex + 1} / ${state.wordList.length}`;
@@ -1315,6 +1320,8 @@
       if (allCorrect && !state.wordCompleted) {
         state.wordCompleted = true;
         stopTimer(); // Detener el temporizador inmediatamente al resolver la palabra
+        const spent = Math.max(0, state.wordStartTime - state.timeRemaining);
+        state.totalTimeSpent += spent;
         state.score++;
         updateScoreDisplay();
         soundWordComplete();
@@ -1508,10 +1515,12 @@
       el.addEventListener("pointercancel", finishPointer);
     }
 
-    /* =====================================================================
-       10. ACCIONES DE PARTIDA (Saltar, Siguiente, Fin)
-       ===================================================================== */
-    function nextWord() {
+    function nextWord(skipped = false) {
+      if (skipped && !state.wordCompleted) {
+        stopTimer();
+        // Penalizar la palabra saltada con el tiempo máximo para evitar récords falsos
+        state.totalTimeSpent += state.wordStartTime;
+      }
       if (state.currentWordIndex + 1 < state.wordList.length) {
         state.currentWordIndex++;
         loadCurrentWord();
@@ -1531,7 +1540,7 @@
       $("summarySubtitle").textContent = `${state.activeGroup.materia} · ${state.activeGroup.curso} · ${state.activeGroup.tema}`;
       $("sumCorrect").textContent = state.score;
       $("sumTotal").textContent = state.wordList.length;
-      $("sumTime").textContent = `${state.timeRemaining.toFixed(1)}s`;
+      $("sumTime").textContent = `${state.totalTimeSpent.toFixed(1)}s`;
       $("sumErrors").textContent = state.errors;
     }
 
@@ -1770,8 +1779,8 @@
       $("btnBackLevel").addEventListener("click", resetLevelSelection);
 
       $("btnStartGame").addEventListener("click", startGame);
-      $("btnSkip").addEventListener("click", nextWord);
-      $("btnNextWord").addEventListener("click", nextWord);
+      $("btnSkip").addEventListener("click", () => nextWord(true));
+      $("btnNextWord").addEventListener("click", () => nextWord(false));
       $("btnQuitGame").addEventListener("click", () => {
         $("confirmQuitModal").classList.remove("hidden");
       });
