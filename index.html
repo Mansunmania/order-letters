@@ -31,9 +31,9 @@
       user-select: none;
       -webkit-user-select: none;
       touch-action: none;
-      width: clamp(2.2rem, 10.5vw, 6.25rem);
-      height: clamp(2.85rem, 12.5vw, 7.25rem);
-      font-size: clamp(1.35rem, 5.5vw, 3.75rem);
+      width: var(--tile-w, clamp(2.2rem, 10.5vw, 6.25rem));
+      height: var(--tile-h, clamp(2.85rem, 12.5vw, 7.25rem));
+      font-size: var(--tile-fs, clamp(1.35rem, 5.5vw, 3.75rem));
       line-height: 1;
       transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1),
                   background-color 0.2s ease,
@@ -46,7 +46,17 @@
     @media (max-width: 640px) {
       .letter-tile {
         border-bottom-width: 4px;
-        border-radius: 0.75rem;
+        border-radius: 0.7rem;
+      }
+    }
+
+    /* Banner suave para recomendar girar el móvil en vertical */
+    .rotate-hint {
+      display: none;
+    }
+    @media (max-width: 640px) and (orientation: portrait) {
+      .rotate-hint {
+        display: flex;
       }
     }
 
@@ -250,7 +260,13 @@
     </section>
 
     <!-- Área de Juego Activo -->
-    <section id="gameArea" class="hidden flex-1 flex flex-col gap-3 sm:gap-5">
+    <section id="gameArea" class="hidden flex-1 flex flex-col gap-2.5 sm:gap-5">
+      <!-- Aviso opcional en móvil vertical -->
+      <div class="rotate-hint items-center justify-center gap-2 bg-indigo-500/20 border border-indigo-400/40 text-indigo-200 text-xs font-semibold px-3 py-1.5 rounded-xl">
+        <span>📱</span>
+        <span>Gira el móvil en horizontal para ver las palabras más grandes</span>
+      </div>
+
       <!-- Barra superior de progreso, tiempo y puntuación -->
       <div class="bg-slate-800/90 border border-slate-700 rounded-2xl p-3 sm:p-4 shadow-xl relative overflow-visible">
         <div class="flex items-center justify-between gap-2 sm:gap-4 mb-2.5 sm:mb-3">
@@ -1188,15 +1204,37 @@
       const container = $("tilesContainer");
       container.innerHTML = "";
 
+      // Calcular el tamaño óptimo de ficha según el ancho disponible y la palabra más larga
+      const isMobile = window.innerWidth < 768;
+      const wordParts = state.targetWord.split(" ").filter(Boolean);
+      const maxWordLen = Math.max(1, ...wordParts.map((p) => p.length));
+      const containerWidth = Math.max(260, container.clientWidth || (window.innerWidth - 48));
+      const gapPx = isMobile ? 6 : 14;
+      const maxTileWidth = isMobile ? 68 : 100;
+      const minTileWidth = isMobile ? 28 : 42;
+
+      const availableForWord = containerWidth - 16 - (maxWordLen - 1) * gapPx;
+      const computedW = Math.floor(Math.max(minTileWidth, Math.min(maxTileWidth, availableForWord / maxWordLen)));
+      const computedH = Math.round(computedW * 1.18);
+      const computedFs = Math.round(computedW * 0.58);
+
+      container.style.setProperty("--tile-w", `${computedW}px`);
+      container.style.setProperty("--tile-h", `${computedH}px`);
+      container.style.setProperty("--tile-fs", `${computedFs}px`);
+
+      // Permitir partir línea en móvil solo si aun al tamaño mínimo no cabría la palabra
+      const needsWrap = (maxWordLen * minTileWidth + (maxWordLen - 1) * gapPx) > (containerWidth - 12);
+      const groupWrapClass = needsWrap ? "flex-wrap" : "flex-nowrap";
+
       let wordGroup = document.createElement("div");
-      wordGroup.className = "flex flex-nowrap items-center justify-center gap-2 sm:gap-3 md:gap-4 max-w-full";
+      wordGroup.className = `flex ${groupWrapClass} items-center justify-center gap-1.5 sm:gap-3 md:gap-4 max-w-full`;
 
       state.tiles.forEach((tile, index) => {
         if (tile.char === " ") {
           if (wordGroup.childNodes.length > 0) {
             container.appendChild(wordGroup);
             wordGroup = document.createElement("div");
-            wordGroup.className = "flex flex-nowrap items-center justify-center gap-2 sm:gap-3 md:gap-4 max-w-full";
+            wordGroup.className = `flex ${groupWrapClass} items-center justify-center gap-1.5 sm:gap-3 md:gap-4 max-w-full`;
           }
           return;
         }
@@ -1679,6 +1717,13 @@
       $("imageLightbox").addEventListener("click", () => {
         $("imageLightbox").classList.add("hidden");
         $("lightboxImg").src = "";
+      });
+
+      // Recalcular tamaño de fichas al girar el móvil o redimensionar la ventana
+      window.addEventListener("resize", () => {
+        if (state.gameActive && state.tiles.length > 0) {
+          renderTiles();
+        }
       });
     }
 
