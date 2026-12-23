@@ -433,6 +433,10 @@
             <input id="inputJsonFile" type="file" accept=".json,application/json" class="hidden" />
           </label>
 
+          <span id="unsavedBadge" class="hidden px-3 py-1 rounded-xl bg-amber-500/20 border border-amber-400/40 text-amber-300 text-xs font-bold">
+            ● Cambios sin descargar
+          </span>
+
           <button id="btnResetDefaults" class="btn-3d ml-auto px-3 py-2 rounded-xl bg-slate-700 hover:bg-slate-600 text-slate-200 text-xs font-semibold">
             Restaurar ejemplos
           </button>
@@ -653,6 +657,7 @@
        ===================================================================== */
     const state = {
       library: [],
+      hasUnsavedChanges: false,
       initialTime: 40,
       selectedLevel: null,
       editingGroupIndex: null,
@@ -839,6 +844,7 @@
 
         state.library = normalized;
         saveLibraryLocal();
+        setUnsavedChanges(false);
         populateFilters();
         renderSavedGroupsList();
         setDriveStatus("Conectado a Google Drive (JSON cargado)", "text-emerald-300", "bg-emerald-400");
@@ -1636,11 +1642,18 @@
           if (state.editingGroupIndex === i) state.editingGroupIndex = null;
           else if (state.editingGroupIndex !== null && state.editingGroupIndex > i) state.editingGroupIndex--;
           saveLibraryLocal();
+          setUnsavedChanges(true);
           populateFilters();
           renderSavedGroupsList();
           showToast("Grupo eliminado", "🗑️");
         });
       });
+    }
+
+    function setUnsavedChanges(flag) {
+      state.hasUnsavedChanges = Boolean(flag);
+      const badge = $("unsavedBadge");
+      if (badge) badge.classList.toggle("hidden", !state.hasUnsavedChanges);
     }
 
     function saveGroupFromEditor(append = false) {
@@ -1690,6 +1703,7 @@
       }
 
       saveLibraryLocal();
+      setUnsavedChanges(true);
       populateFilters();
       renderSavedGroupsList();
     }
@@ -1704,6 +1718,7 @@
       a.click();
       a.remove();
       URL.revokeObjectURL(url);
+      setUnsavedChanges(false);
       showToast("JSON descargado correctamente", "⬇️");
     }
 
@@ -1718,6 +1733,7 @@
           if (normalized.length === 0) throw new Error("Sin grupos válidos");
           state.library = normalized;
           saveLibraryLocal();
+          setUnsavedChanges(false);
           populateFilters();
           renderSavedGroupsList();
           showToast(`JSON cargado (${normalized.length} grupos)`, "✅");
@@ -1822,6 +1838,7 @@
       $("btnResetDefaults").addEventListener("click", () => {
         state.library = structuredClone(DEFAULT_LIBRARY);
         saveLibraryLocal();
+        setUnsavedChanges(true);
         populateFilters();
         renderSavedGroupsList();
         showToast("Ejemplos restaurados", "🔄");
@@ -1855,6 +1872,14 @@
       window.addEventListener("resize", () => {
         if (state.gameActive && state.tiles.length > 0) {
           renderTiles();
+        }
+      });
+
+      // Avisar antes de cerrar o recargar si hay cambios en listas sin descargar el JSON
+      window.addEventListener("beforeunload", (e) => {
+        if (state.hasUnsavedChanges) {
+          e.preventDefault();
+          e.returnValue = "";
         }
       });
     }
